@@ -3,6 +3,7 @@ extends RefCounted
 #
 #   setup(api, parts)           parts: {plain, orders, ...}. Without orders the view still comes, and nobody may get out
 #   read(v) -> Dictionary       the whole view (docs/building.md), or {} if there is nothing to show
+#   fleet(vehicles, chosen)     [{id, name, look, men, seats, chosen}] for those that carry riders, in the order given
 #   men(v, ids) -> Array        the soldiers behind the numbers in a view, only riders, and those we let out
 #   let_go()                    a battle is over, or the mod goes
 #
@@ -39,6 +40,7 @@ var _orders = null
 var _looks := {}
 var _jobs := {}                  # number of the game's kind of soldier -> "rifleman"
 var _drawings := {}              # look -> {picture, picture_top, size, scale, origin, seats}, or {} if there is no picture
+var _known := {}                 # number of a vehicle -> {look, word: its kind's name, n: which of that name}
 var _reading := {}               # look -> [task, what it has read]
 var _kept := {}                  # number of a vehicle -> {number of a man: his place inside, from 0}
 
@@ -52,6 +54,7 @@ func setup(api, parts: Dictionary) -> void:
 
 
 func let_go() -> void:
+	_known.clear()
 	for look in _reading:
 		WorkerThreadPool.wait_for_task_completion(_reading[look][0])
 	_reading.clear()
@@ -108,7 +111,7 @@ func read(v) -> Dictionary:
 	var ropes: bool = is_instance_valid(v.heli) and v.heli.has_method("airborne") and v.heli.airborne()
 	return {
 		"id": v.get_instance_id(), "look": look,
-		"name": str(known.get("name", load(READOUT).hull_name(v))),
+		"name": _name_of(v),
 		"note": "note.unmanned" if seats.is_empty() else "",
 		"picture": drawing.get("picture"), "picture_top": drawing.get("picture_top"), "size": drawing.get("size", Vector2(960, 480)),
 		"riders": [count, room + plan.size()], "more": count - shown,
@@ -117,6 +120,37 @@ func read(v) -> Dictionary:
 		"can_land": _ask("can_land", [v], false), "out": _outside(v),
 		"seats": seats, "soon": _reading.has(look),    # look again in the next frame: the picture is on its way
 	}
+
+
+# For the list of all vehicles. Goes by the counts, which are right in every window, and asks no soldier, so it is quick.
+func fleet(vehicles: Array, chosen: Array) -> Array:
+	var out := []
+	for v in vehicles:
+		if not is_instance_valid(v) or v.dead or not is_instance_valid(v.bay):
+			continue
+		var seats := int(v.bay.inside_capacity()) + int(v.bay.top_capacity())
+		if seats > 0:
+			out.append({"id": v.get_instance_id(), "name": _name_of(v), "look": _known[v.get_instance_id()]["look"],
+					"men": int(v.bay.aboard()), "seats": seats, "chosen": chosen.has(v)})
+	return out
+
+
+# "M113" for the first and "M113 2" for the second. A vehicle keeps its number, and a new one gets the lowest that is free.
+func _name_of(v) -> String:
+	var id: int = v.get_instance_id()
+	if not _known.has(id):
+		for other in _known.keys():
+			if not is_instance_id_valid(other) or instance_from_id(other).dead:
+				_known.erase(other)
+		var look := look_of(v)
+		var word := str(_looks.get(look, {}).get("name", load(READOUT).hull_name(v)))
+		var taken := _known.values().filter(func(it): return it["word"] == word).map(func(it): return it["n"])
+		var n := 1
+		while taken.has(n):
+			n += 1
+		_known[id] = {"look": look, "word": word, "n": n}
+	var it: Dictionary = _known[id]
+	return it["word"] if it["n"] == 1 else "%s %d" % [it["word"], it["n"]]
 
 
 # The name under which the drawings of this vehicle lie: that of the game's model, with three exceptions.

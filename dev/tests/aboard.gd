@@ -45,6 +45,7 @@ func _initialize() -> void:
 		_crew()
 		_too_many()
 		_deleted()
+		_fleet()
 		_go()
 	Net.guest = false
 	print("Drawings")
@@ -184,6 +185,32 @@ func _deleted() -> void:
 	ok("a deleted man isn't there", _men(view, "inside").size() == 2 and aboard.men(v, [id]).is_empty())
 	v.free()
 	ok("a deleted vehicle is nothing", aboard.read(v).is_empty() and aboard.men(v, [id]).is_empty())
+
+
+func _fleet() -> void:
+	aboard.let_go()
+	var trucks := [game.vehicle("TRUCK", 0, 5), game.vehicle("TRUCK", 0, 12), game.vehicle("TRUCK")]
+	var tank = game.vehicle("TANK")
+	tank.bay.places = []
+	var apc = game.vehicle("APC", 0, 2, 3)
+	apc.bay.places = TOPS.duplicate(true)
+	var list: Array = aboard.fleet(trucks + [tank, apc], [trucks[1]])
+	ok("the list: men and seats, without the tank that carries nobody", list.map(func(it): return [it["men"], it["seats"]]) == [[5, 12], [12, 12], [0, 12], [5, 16]])
+	ok("which one is chosen", list.map(func(it): return it["chosen"]) == [false, true, false, false])
+	var names: Array = list.map(func(it): return it["name"])
+	ok("names that differ: %s" % [names], names[1] == names[0] + " 2" and names[2] == names[0] + " 3")
+	ok("the same name in the window", aboard.read(trucks[1])["name"] == names[1])
+	trucks[0].free()
+	trucks[1].dead = true
+	list = aboard.fleet(trucks, [])
+	ok("lost ones are off the list, and the others keep their name", list.size() == 1 and list[0]["name"] == names[2])
+	ok("a new one takes the free name", aboard.fleet([game.vehicle("TRUCK")], [])[0]["name"] == names[0])
+	var many := range(30).map(func(_i): return game.vehicle("TRUCK", 0, 3))
+	aboard.fleet(many, [])
+	var since := Time.get_ticks_usec()
+	aboard.fleet(many, many)
+	since = Time.get_ticks_usec() - since
+	ok("30 vehicles in %.2f ms" % (since / 1000.0), since < 5000)
 
 
 # Every vehicle in looks.json, and any other. Counts and places here are made up, larger than any real ones.

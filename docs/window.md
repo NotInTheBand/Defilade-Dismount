@@ -6,10 +6,10 @@
 godot --path dev/window                           try it by hand: 1 to 7 another vehicle, F2 the keys
 godot --path dev/window -- --text=150 --contrast --calm
 godot --path dev/window --fixed-fps 60 -- --pictures=<folder>
-godot --headless --path dev/window --script try.gd
+godot --headless --path dev/window -- --try
 ```
 
-Whoever loads it compiles `look`, `signs`, `drawing`, `seat_row` and `window` from text, makes one `window` and calls `set_up(scripts, words)`.
+`window.gd` is the door, and the only one that knows DefiladeSE: `setup(api, words)`, `show(view)`, `close()` and `said(message)`. It has the settings for the window under F9 and keeps where the player has put it. `sheet.gd` is what is seen, with `look`, `signs`, `drawing` and `seat_row`:
 
 | Call | What it does |
 |---|---|
@@ -17,7 +17,7 @@ Whoever loads it compiles `look`, `signs`, `drawing`, `seat_row` and `window` fr
 | `close()` | Away with it. |
 | `follow(wishes)` | `text_size` (100 to 150), `contrast`, `calm` (nothing moves), `right` (the right side of the screen). |
 | `use_font(font)` | The font of one of the game's own controls. |
-| `take_keys()`, `give_keys_back()` | Until `take_keys` the window takes no key at all. |
+| `take_keys()`, `give_keys_back()` | Until `take_keys` (Home) the window takes no key at all. Then a hidden field has the focus, by which the game leaves the keys alone, as when somebody writes. |
 | `covers(point)` | Whether a point of the screen is on it. |
 | `short`, `corner` | Without the list, and where the player has moved it (`INF`: not at all). Both can be kept and set again. |
 
@@ -32,13 +32,14 @@ Whoever loads it compiles `look`, `signs`, `drawing`, `seat_row` and `window` fr
 ```
 
 - Whatever is missing or strange gets a harmless value. All text goes into plain labels, one line, without invisible characters.
+- `place`, `note`, `everyone` and `why` can be keys of `text/en.json`. What isn't a key is shown as it is.
 - With `picture_top` there are two layers, and two buttons above the drawing change between them. Without it all seats are on the one picture.
 - `job` is a word under `job.` in `text/en.json`, and mostly a sign of its own in `signs.gd`. An unknown one gets the plain man.
 - The count and the two buttons count riders, never the crew.
 
 ## What it says
 
-`said(message)`: `{do: "out", men}`, `{do: "everyone_out"}`, `{do: "stay", men}`, `{do: "back_in", men}`, `{do: "land"}`, `{do: "close"}`, `{do: "keys", on}`, `{do: "shape", short}`, `{do: "moved", corner}`. The window changes nothing by itself: it waits for the next view.
+`said(message)`: `{do: "out", men}`, `{do: "everyone_out"}`, `{do: "stay", men}`, `{do: "back_in", men}`, `{do: "land"}` and `{do: "close"}`. The sheet also tells the door `{do: "keys", on}`, `{do: "shape", short}` and `{do: "moved", corner}`. The window changes nothing by itself: it waits for the next view.
 
 ## Rules
 

@@ -21,6 +21,9 @@ func _ready() -> void:
 		elif a == "--contrast": wishes.contrast = true
 		elif a == "--calm": wishes.calm = true
 		elif a.begins_with("--pictures="): pictures = a.trim_prefix("--pictures=")
+		elif a == "--try":
+			add_child(load("res://try.gd").new())
+			return
 		elif a.begins_with("--only="): only = a.trim_prefix("--only=")
 	var ground := load_picture("ground.jpg")
 	if ground != null:
@@ -48,12 +51,12 @@ func _ready() -> void:
 static func make() -> Control:
 	var here := ProjectSettings.globalize_path("res://").path_join(MOD)
 	var parts := {}
-	for file in ["look", "signs", "drawing", "seat_row", "window"]:
+	for file in ["look", "signs", "drawing", "seat_row", "sheet"]:
 		var script := GDScript.new()
 		script.source_code = FileAccess.get_file_as_string(here.path_join("window/%s.gd" % file))
 		assert(script.source_code != "" and script.reload() == OK, file)
 		parts[file] = script
-	var made: Control = parts.window.new()
+	var made: Control = parts.sheet.new()
 	made.set_up(parts, JSON.parse_string(FileAccess.get_file_as_string(here.path_join("text/en.json"))))
 	return made
 

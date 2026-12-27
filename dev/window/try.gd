@@ -1,8 +1,9 @@
-extends SceneTree
+extends Node
 ## Presses through the window without the game and without a picture:
-##   godot --headless --path dev/window --script try.gd
+##   godot --headless --path dev/window -- --try
 
-const HERE := preload("res://main.gd")
+var HERE: GDScript = load("res://main.gd")
+var root: Window
 
 var window: Control
 var heard := []
@@ -10,7 +11,8 @@ var bad := 0
 var done := 0
 
 
-func _init() -> void:
+func _ready() -> void:
+	root = get_window()
 	_run.call_deferred()
 
 
@@ -48,7 +50,7 @@ func middle(c: Control) -> Vector2:
 
 func wait() -> void:
 	for i in 3:
-		await process_frame
+		await get_tree().process_frame
 
 
 func _run() -> void:
@@ -122,6 +124,7 @@ func _run() -> void:
 	key(KEY_SPACE)
 	ok(window.picked.is_empty(), "without being asked the window takes no key")
 	window.take_keys()
+	ok(root.gui_get_focus_owner() is LineEdit, "while the keys are the window's, the game thinks that somebody writes")
 	key(KEY_TAB)
 	key(KEY_SPACE)
 	key(KEY_DOWN)
@@ -134,7 +137,7 @@ func _run() -> void:
 	key(KEY_ENTER, true)
 	ok(last() == {do = "everyone_out"}, "Shift and Enter let everybody out")
 	key(KEY_ESCAPE)
-	ok(not window.has_keys and last() == {do = "keys", on = false}, "Escape gives the keys back")
+	ok(not window.has_keys and root.gui_get_focus_owner() == null and last() == {do = "keys", on = false}, "Escape gives the keys back")
 	window.take_keys()
 	click(Vector2(1500, 100))
 	ok(not window.has_keys, "so does a click beside the window")
@@ -169,4 +172,4 @@ func _run() -> void:
 	ok(window._pane != null, "strange views")
 	window.close()
 	print("%d tries, %d bad" % [done, bad])
-	quit(1 if bad else 0)
+	get_tree().quit(1 if bad else 0)

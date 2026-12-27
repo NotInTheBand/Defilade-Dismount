@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="Dismount, pictures for its page"
+run/main_scene="res://main.tscn"
+[display]
+window/size/viewport_width=3200
+window/size/viewport_height=1800
+window/per_pixel_transparency/allowed=true
+window/size/transparent=true
+[rendering]
+renderer/rendering_method="gl_compatibility"
+viewport/transparent_background=true

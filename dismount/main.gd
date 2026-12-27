@@ -1,5 +1,5 @@
 extends Node
-# Dismount: a window with the seats of the vehicle you have chosen.
+# Dismount: a window with the seats of the vehicles you have chosen.
 #
 # This file only connects the parts. It looks which vehicle is chosen, asks `game/aboard.gd` who sits in it, hands that
 # to the window, and passes on what the player pressed to `game/orders.gd`. The parts are described in docs/building.md.
@@ -8,9 +8,10 @@ extends Node
 # what it uses of the game. If an update took something away, that part stays off and the player is told.
 
 const NEEDS := {
-	"res://scripts/core/game.gd": ["command"],
+	"res://scripts/core/game.gd": ["command", "vehicles"],
 	"res://scripts/ui/command.gd": ["selected_vehicles", "selected_men", "spectating", "team", "_mine/1"],
 	"res://scripts/vehicles/vehicle.gd": ["bay", "crew", "dead", "team"],
+	"res://scripts/vehicles/troop_bay.gd": ["inside_capacity/0", "top_capacity/0"],
 }
 const PARTS := {
 	"way": "game/way.gd", "plain": "game/plain.gd", "aboard": "game/aboard.gd", "orders": "game/orders.gd",
@@ -27,8 +28,11 @@ var window
 var words := {}
 var _checked := false
 var _shown = null                 # the vehicle in the window. May have been deleted: ask is_instance_valid first
-var _shut = null                  # the chosen vehicle whose window the player has closed
-var _asked := false               # opened with the key, so it stays, also with nobody aboard
+var _next = null                  # the one the player has just picked in the list
+var _seen: Array = []             # numbers of the vehicles that were chosen at the last look
+var _open := false
+var _shut := false                # the player has closed it. Stays so until other vehicles are chosen
+var _asked := false               # opened with the key or from the list, so it stays, also with nobody aboard
 var _wait := 0.0                  # until the next look at the vehicle
 var _beat := 0.0                  # until the orders under way are looked at again
 var _to_tell := PackedStringArray()
@@ -55,7 +59,7 @@ func _mod_init(the_api) -> void:
 	words = api.load_json("text/en.json", {})
 	api.register_setting("opens", {
 		"type": "choice", "label": "Open the window", "options": OPENS, "default": OPENS[0],
-		"description": "The window opens beside the vehicle you choose. The End key opens and closes it at any time. Shift and End lets you use it without a mouse: Tab, Space, Enter, Esc.",
+		"description": "The window opens when you choose a vehicle. The End key opens and closes it at any time, with nothing chosen as a list of your vehicles. Shift and End lets you use it without a mouse: Tab, Space, Enter, Esc.",
 	})
 	var script: GDScript = api.load_script(WINDOW)
 	if script == null:
@@ -67,7 +71,7 @@ func _mod_init(the_api) -> void:
 	window.said.connect(_said)
 	if window is Node:
 		add_child(window)
-	api.register_hotkey("window", KEY, "Seats of the chosen vehicle. With Shift: use them without a mouse", toggle)
+	api.register_hotkey("window", KEY, "Seats of the chosen vehicles. With Shift: use them without a mouse", toggle)
 
 
 func _process(delta: float) -> void:
@@ -78,7 +82,7 @@ func _process(delta: float) -> void:
 	var game = api.get_game()
 	if game == null or not is_instance_valid(game) or not api.is_in_match():
 		_close()
-		_shut = null
+		_seen = []
 		return
 	if not _checked:
 		_check()
@@ -91,58 +95,78 @@ func _process(delta: float) -> void:
 		_beat = EVERY
 		if parts.has("orders") and not off.has("orders"):
 			parts["orders"].tick()
-	var v = chosen(game)
-	if v == null:
-		_close()
-		_shut = null
-		return
-	if _shut != null and (not is_instance_valid(_shut) or _shut != v):
-		_shut = null
-	var other: bool = not is_instance_valid(_shown) or _shown != v
-	if other:
-		_asked = false
+	var some := chosen(game)
+	var ids := some.map(func(v): return v.get_instance_id())
+	if ids != _seen:
+		_seen = ids
+		_shut = false
+		# Whoever comes from the list wants to see this one, also with nobody aboard.
+		_asked = is_instance_valid(_next) and some.has(_next)
+		if _asked:
+			_shown = _next
+		_next = null
+		_wait = 0.0
 	_wait -= delta
-	if _wait > 0.0 and not other:
+	if _wait > 0.0:
 		return
 	_wait = EVERY
-	if _shut == null:
-		_look(v)
+	if not _shut:
+		_look(game, some)
 
 
-# The one vehicle the player has chosen, if it is theirs. Otherwise null: what sits in other people's vehicles is not ours to tell.
-func chosen(game):
+# The vehicles the player has chosen in the game, or in which all the chosen men sit. Of several, those that carry people.
+func chosen(game) -> Array:
 	var command = game.command
 	if command == null or not is_instance_valid(command) or command.spectating:
-		return null
-	var found = null
-	if command.selected_vehicles.size() == 1:
-		found = command.selected_vehicles[0]
-	elif command.selected_vehicles.is_empty():
-		found = _carries_all(command.selected_men)
-	if found == null or not is_instance_valid(found) or found.dead or int(found.team) != int(command.team) or not command._mine(found):
-		return null
-	return found
+		return []
+	var some: Array = command.selected_vehicles if not command.selected_vehicles.is_empty() else _carriers(command.selected_men)
+	some = some.filter(func(v): return _is_ours(command, v))
+	var carry := some.filter(_carries)
+	return carry if not carry.is_empty() else some.slice(0, 1)
 
 
-# The vehicle in which all of these men sit, or null.
-func _carries_all(men: Array):
-	var found = null
+# What sits in other people's vehicles is not ours to tell.
+func _is_ours(command, v) -> bool:
+	return is_instance_valid(v) and not v.dead and int(v.team) == int(command.team) and command._mine(v)
+
+
+func _carries(v) -> bool:
+	return is_instance_valid(v.bay) and int(v.bay.inside_capacity()) + int(v.bay.top_capacity()) > 0
+
+
+# The vehicles around these men, or none if one of them is on foot.
+func _carriers(men: Array) -> Array:
+	var found := []
 	for man in men:
-		if not is_instance_valid(man) or not is_instance_valid(man.body):
-			return null
-		var carrier = man.body.carrier
-		if not is_instance_valid(carrier) or (found != null and carrier != found):
-			return null
-		found = carrier
+		if not is_instance_valid(man) or not is_instance_valid(man.body) or not is_instance_valid(man.body.carrier):
+			return []
+		if not found.has(man.body.carrier):
+			found.append(man.body.carrier)
 	return found
 
 
-func _look(v) -> void:
-	var view: Dictionary = parts["aboard"].read(v)
-	if view.is_empty() or not (_asked or _opens_for(view)):
+# For the list: everything of the player's that can carry people, the chosen ones first.
+func _fleet(game, some: Array) -> Array:
+	var rest: Array = game.vehicles.filter(func(v): return is_instance_valid(v) and not some.has(v) and _is_ours(game.command, v) and _carries(v))
+	return parts["aboard"].fleet(some.filter(_carries) + rest, some)
+
+
+func _look(game, some: Array) -> void:
+	var fleet := _fleet(game, some)
+	var men := {}
+	for one in fleet:
+		men[one["id"]] = one["men"]
+	if not is_instance_valid(_shown) or not some.has(_shown):
+		var full := some.filter(func(v): return men.get(v.get_instance_id(), 0) > 0)
+		_shown = full[0] if not full.is_empty() else some[0] if not some.is_empty() else null
+	var view: Dictionary = parts["aboard"].read(_shown) if _shown != null else {}
+	if view.is_empty():
+		view = {"id": 0, "name": "", "seats": []}
+	view["fleet"] = fleet
+	if not _asked and (view["id"] == 0 or not _opens_for(view)):
 		_close()
 		return
-	_shown = v
+	_open = true
 	window.show(view)
 
 
@@ -152,63 +176,69 @@ func _opens_for(view: Dictionary) -> bool:
 			return true
 		2:
 			return false
-	return int(view["riders"][0]) > 0 or not view.get("out", []).is_empty()
+	return int(view["riders"][0]) > 0 or not view.get("out", []).is_empty() \
+			or view["fleet"].any(func(one): return one["chosen"] and one["men"] > 0)
 
 
 func toggle() -> void:
 	var game = api.get_game() if api != null else null
 	if window == null or game == null or not api.is_in_match() or off.has("main") or off.has("aboard"):
 		return
-	var v = chosen(game)
-	if v == null:
-		api.notify(say("main.choose"), "info", 3.0)
-		return
-	var open: bool = is_instance_valid(_shown) and _shown == v
-	if Input.is_key_pressed(KEY_SHIFT):
-		if not open:
-			_open(v)
-		window.take_keys()
-		return
-	if open:
+	var by_keys := Input.is_key_pressed(KEY_SHIFT)
+	if _open and not by_keys:
 		_said({"do": "close"})
 		return
-	_open(v)
-
-
-func _open(v) -> void:
-	_shut = null
-	_asked = true
-	_look(v)
+	if not _open:
+		var some := chosen(game)
+		if some.is_empty() and (game.command == null or game.command.spectating or _fleet(game, []).is_empty()):
+			api.notify(say("main.none"), "info", 3.0)
+			return
+		_shut = false
+		_asked = true
+		_look(game, some)
+	if by_keys:
+		window.take_keys()
 
 
 func _said(message: Dictionary) -> void:
-	if str(message.get("do", "")) == "close":
-		_shut = _shown
+	var what := str(message.get("do", ""))
+	if what == "close":
+		_shut = true
 		_close()
 		return
-	var orders = parts.get("orders")
-	if orders == null or off.has("orders") or not is_instance_valid(_shown):
-		return
-	# The battle went on since the player saw the window: the vehicle may be lost or no longer be the chosen one.
+	# The battle went on since the player saw the window: a vehicle may be lost or no longer chosen.
 	var game = api.get_game()
-	if game == null or chosen(game) != _shown:
+	if game == null or not is_instance_valid(game):
 		return
-	var men: Array = parts["aboard"].men(_shown, message.get("men", []))
+	var some := chosen(game)
+	var orders = parts.get("orders") if not off.has("orders") else null
+	_wait = 0.0
 	var why := ""
-	match str(message.get("do", "")):
-		"out":
-			why = orders.out(_shown, men)
-		"everyone_out":
-			why = orders.everyone(_shown)
-		"stay":
-			why = orders.stay(_shown, men)
-		"back_in":
-			why = orders.back_in(_shown, men)
-		"land":
-			why = orders.land(_shown)
+	if what in ["show", "choose"]:
+		var v = instance_from_id(int(message["id"])) if is_instance_id_valid(int(message.get("id", 0))) else null
+		if some.has(v):
+			_shown = v
+			_asked = true
+		elif orders != null and is_instance_valid(v) and game.vehicles.has(v) and _is_ours(game.command, v):
+			_next = v
+			why = orders.choose(v)
+	elif orders == null or not is_instance_valid(_shown) or not some.has(_shown):
+		return
+	else:
+		var men: Array = parts["aboard"].men(_shown, message.get("men", []))
+		match what:
+			"out":
+				why = orders.out(_shown, men)
+			"everyone_out":
+				why = orders.everyone(_shown)
+			"stay":
+				why = orders.stay(_shown, men)
+			"back_in":
+				why = orders.back_in(_shown, men)
+			"land":
+				why = orders.land(_shown)
 	if why != "":
 		api.notify(say(why), "warn", 5.0)
-	_wait = 0.0
 
 
 # What came of an order later, such as a man who didn't get out.
@@ -223,8 +253,9 @@ func say(key: String) -> String:
 
 
 func _close() -> void:
-	if window != null and _shown != null:
+	if window != null and _open:
 		window.close()
+	_open = false
 	_shown = null
 	_asked = false
 

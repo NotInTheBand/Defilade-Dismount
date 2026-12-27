@@ -1,5 +1,5 @@
 {
-	"main.choose": "Choose one of your vehicles first.",
+	"main.none": "You have no vehicle that carries people.",
 	"head.count": "{men} of {seats}",
 	"head.crew": "Crew only",
 	"head.close": "Close",

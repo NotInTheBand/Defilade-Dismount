@@ -112,7 +112,7 @@ func show_vehicle(new_view: Dictionary) -> void:
 	var clean := _clean(new_view)
 	if clean == view and visible:
 		return
-	if clean.id != view.get("id"):
+	if not is_same(clean.id, view.get("id")):
 		picked.clear()
 		_at = -1
 		layer = "inside"
@@ -190,8 +190,10 @@ func _of(which: String, v := view) -> Array:
 	return out
 
 
+## Those with a man, in the order of the list: the crew comes last, because it stays aboard.
 func _men(which: String, v := view) -> Array:
-	return _of(which, v).filter(func(s: Array) -> bool: return s[1].man != null)
+	var all := _of(which, v).filter(func(s: Array) -> bool: return s[1].man != null)
+	return all.filter(func(s: Array) -> bool: return s[1].part != "crew") + all.filter(func(s: Array) -> bool: return s[1].part == "crew")
 
 
 func _riders(which: String, only_men: bool) -> int:
@@ -382,7 +384,7 @@ func _refresh() -> void:
 
 func _name_of(id: Variant) -> String:
 	for s in view.seats:
-		if s.man != null and s.man.id == id:
+		if s.man != null and is_same(s.man.id, id):
 			return s.man.name
 	return ""
 

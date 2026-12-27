@@ -37,12 +37,16 @@ static func draw(on: CanvasItem, kind: String, r: Rect2, colour: Color) -> void:
 			line.call([Vector2(0.62, 0.42), Vector2(1.0, 0.42)])
 			line.call([Vector2(0.66, 0.82), Vector2(0.76, 0.44), Vector2(0.9, 0.82)], 0.8)
 			fill.call([Vector2(0.3, 0.54), Vector2(0.48, 0.54), Vector2(0.48, 0.78), Vector2(0.3, 0.78)])
-		"marksman", "gunner":
+		"marksman":
 			ring.call(0.5, 0.5, 0.32)
 			for a: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 				line.call([Vector2(0.5, 0.5) + a * 0.18, Vector2(0.5, 0.5) + a * 0.49])
-			if kind == "marksman":
-				disc.call(0.5, 0.5, 0.07)
+			disc.call(0.5, 0.5, 0.07)
+		"gunner":
+			# A turret from above.
+			on.draw_circle(p.call(0.36, 0.5), 0.27 * s, colour, true, -1, true)
+			line.call([Vector2(0.5, 0.5), Vector2(1.0, 0.5)], 1.7)
+			line.call([Vector2(0.9, 0.38), Vector2(0.9, 0.62)], 1.2)
 		"medic":
 			fill.call([Vector2(0.37, 0.1), Vector2(0.63, 0.1), Vector2(0.63, 0.9), Vector2(0.37, 0.9)])
 			fill.call([Vector2(0.1, 0.37), Vector2(0.9, 0.37), Vector2(0.9, 0.63), Vector2(0.1, 0.63)])
@@ -99,6 +103,9 @@ static func draw(on: CanvasItem, kind: String, r: Rect2, colour: Color) -> void:
 			for x: float in [0.14, 0.86]:
 				line.call([Vector2(x, 0.46), Vector2(x, 0.74)], 2.2)
 			line.call([Vector2(0.86, 0.74), Vector2(0.72, 0.9), Vector2(0.5, 0.9)])
+		"wound":
+			fill.call([Vector2(0.36, 0.02), Vector2(0.64, 0.02), Vector2(0.58, 0.64), Vector2(0.42, 0.64)])
+			disc.call(0.5, 0.86, 0.13)
 		"dead":
 			line.call([Vector2(0.2, 0.2), Vector2(0.8, 0.8)], 1.5)
 			line.call([Vector2(0.8, 0.2), Vector2(0.2, 0.8)], 1.5)

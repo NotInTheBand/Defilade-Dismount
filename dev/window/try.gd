@@ -165,6 +165,21 @@ func _run() -> void:
 							ok(false, "signs on each other: " + where)
 	ok(true, "all vehicles in all sizes")
 
+	# It is told five times a second. That may not cost a picture. The limits are far above what was measured.
+	window.follow({calm = true})
+	window.show_vehicle(all.truck)
+	var from := Time.get_ticks_usec()
+	for i in 50:
+		window.show_vehicle(all.truck.duplicate(true))
+	var same := (Time.get_ticks_usec() - from) / 50000.0
+	from = Time.get_ticks_usec()
+	for i in 50:
+		var other: Dictionary = all.truck.duplicate(true)
+		other.seats[i % 12].man.state = "wounded" if i % 2 else "fine"
+		window.show_vehicle(other)
+	var changed := (Time.get_ticks_usec() - from) / 50000.0
+	ok(same < 5.0 and changed < 20.0, "the same again costs %.2f ms, a change %.2f ms" % [same, changed])
+
 	# Whatever comes in, it stays standing.
 	for strange in [{}, {seats = [{}]}, {id = 1, seats = [{at = Vector2(NAN, 0), man = {}}], riders = []}, {seats = [{part = "wing", man = {job = "cook", state = "asleep", name = "a\nb"}}]}]:
 		window.show_vehicle(strange)

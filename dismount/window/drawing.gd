@@ -196,7 +196,7 @@ func _man(i: int) -> void:
 	if chosen:
 		_corner(r, "tick", look.INK, look.ON_ACCENT)
 	elif man.state == "wounded":
-		_corner(r, "medic", look.WARN, Color.BLACK)
+		_corner(r, "wound", look.WARN, Color.BLACK)
 
 
 func _corner(r: Rect2, kind: String, back: Color, ink: Color) -> void:

@@ -6,6 +6,7 @@
 godot --path dev/window                           try it by hand: 1 to 7 another vehicle, F2 the keys
 godot --path dev/window -- --text=150 --contrast --calm
 godot --path dev/window --fixed-fps 60 -- --pictures=<folder>
+... --art=<folder>                                  with the drawings there, or without it those of the mod
 godot --headless --path dev/window -- --try
 ```
 
@@ -43,7 +44,7 @@ godot --headless --path dev/window -- --try
 
 ## Rules
 
-- Light blue is what can be pressed or is picked, orange is what is wrong. Neither is ever the only sign: picked has a tick, wounded a cross, dead an X, who can't leave a lock.
+- Light blue is what can be pressed or is picked, orange is what is wrong. Neither is ever the only sign: picked has a tick, wounded an exclamation mark, dead an X, who can't leave a lock.
 - What has to be pressed never scrolls away. When it gets tight the list scrolls first, then the picture shrinks.
 - It has to fit at 1067 x 600 with text at 150 %. `try.gd` measures every made-up vehicle there.
 - No control takes the focus with the mouse, because the keys belong to the game.

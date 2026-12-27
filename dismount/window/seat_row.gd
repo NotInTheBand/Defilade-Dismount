@@ -39,10 +39,8 @@ func set_up(new_look: RefCounted, signs: GDScript) -> void:
 	all.add_child(_sign)
 	_name = look.label("", 14, look.INK, 560)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.size_flags_stretch_ratio = 1.5
 	all.add_child(_name)
 	_place = look.label("", 12, look.FAINT, 480)
-	_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_place.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	all.add_child(_place)
 	_out = look.button("")
@@ -85,6 +83,8 @@ func fill(new_seat: Dictionary, chosen: bool, here: bool, by_keys: bool) -> void
 	_name.add_theme_color_override("font_color", look.FAINT if state == "dead" else look.INK)
 	_place.text = ("" if seat.place == man.name else seat.place) if state == "fine" else look.say("state." + state)
 	_place.add_theme_color_override("font_color", look.WARN if state == "wounded" else look.ACCENT if state in ["leaving", "entering"] else look.FAINT)
+	# As wide as its words, but the name comes first.
+	_place.custom_minimum_size.x = minf(ceilf(_place.get_theme_font("font").get_string_size(_place.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x) + 1.0, look.px(84))
 	_out.disabled = not (man.can_leave or man.can_stay)
 	_out_sign.kind = "out" if man.can_leave else "in" if man.can_stay else "" if state in ["leaving", "entering", "dead"] else "stays"
 	_out_sign.visible = _out_sign.kind != ""

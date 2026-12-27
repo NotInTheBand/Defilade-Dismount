@@ -12,6 +12,7 @@ var window: Control
 var wishes := {}
 var pictures := ""
 var only := ""
+var art := MOD + "vehicles"
 var _all := {}
 
 
@@ -24,6 +25,7 @@ func _ready() -> void:
 		elif a == "--try":
 			add_child(load("res://try.gd").new())
 			return
+		elif a.begins_with("--art="): art = a.trim_prefix("--art=")
 		elif a.begins_with("--only="): only = a.trim_prefix("--only=")
 	var ground := load_picture("ground.jpg")
 	if ground != null:
@@ -40,6 +42,7 @@ func _ready() -> void:
 		print(m)
 		if m.do == "close": window.close())
 	_all = vehicles()
+	_all.merge(drawn(art))
 	if pictures != "":
 		await _take_all()
 		get_tree().quit()
@@ -122,6 +125,33 @@ static func vehicles() -> Dictionary:
 	return all
 
 
+## Every vehicle that has a drawing, with men on three of four seats.
+static func drawn(folder: String) -> Dictionary:
+	var all := {}
+	if not folder.is_absolute_path():
+		folder = ProjectSettings.globalize_path("res://").path_join(folder)
+	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray():
+		if file.get_extension() != "json" or not FileAccess.file_exists(folder.path_join(file.get_basename() + ".png")):
+			continue
+		var look := file.get_basename()
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(file)))
+		var on_top := folder.path_join(look + "_top.png")
+		var view := {id = look, name = look, seats = [], picture = ImageTexture.create_from_image(Image.load_from_file(folder.path_join(look + ".png"))),
+			picture_top = ImageTexture.create_from_image(Image.load_from_file(on_top)) if FileAccess.file_exists(on_top) else null}
+		for s: Dictionary in data.seats:
+			var id: String = s.id
+			var n: int = view.seats.size()
+			var crew := id in ["driver", "gunner"]
+			var one := {place = id.capitalize(), part = "crew" if crew else "top" if id.begins_with("top") else "inside", at = Vector2(s.uv[0], s.uv[1]), man = null}
+			if crew:
+				one.man = {id = 100 + n, name = id.capitalize(), job = id, state = "fine", can_leave = false, why = "The crew stays with the vehicle"}
+			elif n % 4 != 3:
+				one.man = man(n)
+			view.seats.append(one)
+		all[look] = view
+	return all
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and event.keycode == KEY_F2:
 		window.take_keys()
@@ -132,6 +162,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _take_all() -> void:
 	DirAccess.make_dir_recursive_absolute(pictures)
 	for name: String in _all:
+		if only != "" and not name in only.split(","):
+			continue
 		window.close()
 		window.show_vehicle(_all[name])
 		await _take(name)

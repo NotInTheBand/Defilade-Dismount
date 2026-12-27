@@ -1,0 +1,44 @@
+# Runs dev/check.py for every pull request and for main, and makes the download for trying. It publishes nothing.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Godot
+        env:
+          FROM: https://github.com/godotengine/godot/releases/download/4.7.1-stable
+          SUM: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$FROM/Godot_v4.7.1-stable_linux.x86_64.zip"
+          echo "$SUM  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Get a screen that isn't there
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64 libfontconfig1
+      - name: Check
+        run: python3 dev/check.py
+      - name: Make the download
+        run: python3 pack.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-download-not-published
+          path: build/*.zip
+          retention-days: 14

@@ -1,0 +1,12 @@
+__pycache__/
+.godot/
+*.uid
+*.import
+# Never commit anything from the game
+*.pck
+*.exe
+*.dll
+*.dylib
+*.so
+# Made by pack.py
+build/

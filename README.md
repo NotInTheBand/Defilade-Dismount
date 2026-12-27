@@ -1,5 +1,62 @@
-# Defilade - Dismount
+# Dismount
 
-Dismount: see who sits where in every vehicle of Defilade, and get them out one by one or all at once.
+**See who sits where in your vehicles, and get them out one by one or all at once.** A mod for the Steam game Defilade.
 
-In the making, nothing to download yet.
+> **In the making.** There is no download yet, and nothing here has been tried in the real game so far. This page describes what version 0.1.0 is built to do.
+
+Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the cross beside a man to send him out, or let everybody out with one button.
+
+## What it does
+
+- **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. Vehicles whose own drawing isn't finished, or that another mod adds, get a plain one with the same seats.
+- **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
+- **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
+- **Men on the roof, too.** Riders on top of a tank or carrier are shown at the places where they sit.
+- **Made to be read.** Large text, stronger contrast, less motion, and no information that only a colour tells.
+- **Out of the way.** It opens for the vehicle you choose and closes with one press. Under F9 you decide when it opens and on which side of the screen.
+
+It shows only your own vehicles, never an enemy's or an ally's. It never changes the game's own files.
+
+## Good to know
+
+- **Driver and gunner stay.** They belong to the vehicle, and the game has no order that lets them out. They are shown without a cross.
+- **Helicopters in the air** rope everybody down together. A single man can only leave on the ground.
+- **In a match with others,** a single man who gets out takes cover behind the vehicle, because that is the order the game has for it. Everybody out works as usual.
+- **Places inside are ours.** The game knows who is aboard, but not on which seat inside each man sits. So the drawing gives everybody a place and keeps it until they leave. Places on top are the game's own.
+- It gives the orders that the game already has. Nobody gets out faster or in a way that isn't possible without the mod.
+
+## Online
+
+Dismount is made for playing alone, hosting and joining. Only you need it, and it shows you nothing that the game keeps from you. Not tried in a match yet.
+
+## What it needs
+
+- Defilade on Steam.
+- [Defilade Script Extender (DefiladeSE)](https://www.nexusmods.com/defilade/mods/3), which loads mods.
+
+## Installing
+
+Once there is a download:
+
+- **With [Defilade Mod Management](https://www.nexusmods.com/defilade/mods/208):** choose **Add mods**, pick the zip as it is, turn the mod on, and choose **Play with mods**.
+- **By hand:** unpack the zip and put the folder `dismount` into the folder `mods` in Defilade's folder.
+
+To remove it, delete that folder. Your saves aren't touched.
+
+## If something is wrong
+
+Open an [issue](https://github.com/NotInTheBand/Defilade-Dismount/issues). Say which vehicle it was, what you pressed, and which versions of Defilade and DefiladeSE you have. A picture of the window helps most. Leave other players' names out.
+
+If an update of Defilade changes something that Dismount needs, that part turns itself off and tells you.
+
+## For people who want to build on it
+
+- [`dismount/`](dismount) is the mod, exactly as it goes into the `mods` folder.
+- `python3 dev/check.py` runs the checks, with Godot 4.7.1. `python3 pack.py` makes the zip in `build/`.
+- What players notice is in the [changelog](CHANGELOG.md).
+
+## Licence
+
+Copyright (C) 2026 NotInTheBand. Free software under the [GNU General Public License, version 3 only](LICENSE), like our [mod manager](https://github.com/NotInTheBand/Defilade-Mod-Manager) and [The Scenario Box](https://github.com/NotInTheBand/The-Scenario-Box). It comes without any warranty.
+
+An unofficial community project. The mod, its drawings and this page were made with the help of generative AI.

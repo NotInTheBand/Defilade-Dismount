@@ -7,6 +7,7 @@ const Soldier := preload("res://scripts/units/soldier.gd")
 
 var command: Command
 var soldiers: Array = []
+var vehicles: Array = []
 var fighting := true
 
 
@@ -19,10 +20,12 @@ func _init() -> void:
 func vehicle(kind: String, team := 0, inside := 0, top := 0) -> Vehicle:
 	var v := Vehicle.new()
 	add_child(v)
+	v.game = self
 	v.be(kind, team)
+	vehicles.append(v)
 	for i in inside + top:
 		var man := soldier(team)
-		(v.bay.inside if i < inside else v.bay.on_top).append(man)
+		(v.bay.seated if i < inside else v.bay.above).append(man)
 		man.carrier = v
 		man.on_hull = i >= inside
 		man.visible = man.on_hull

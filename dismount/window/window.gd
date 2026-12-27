@@ -12,7 +12,6 @@ const LAYER := 30
 const TEXT := ["Usual", "Large", "Very large"]
 const SIZES := [100, 125, 150]
 const SIDES := ["Left", "Right"]
-const KEY := KEY_HOME
 ## Messages that nobody but us needs.
 const OURS := ["keys", "shape", "moved"]
 
@@ -55,7 +54,6 @@ func _settings() -> void:
 		"description": "A black window with bright text and clear lines."})
 	api.register_setting("calm", {"type": "bool", "label": "Less motion", "default": false,
 		"description": "Nothing in the window fades or blinks."})
-	api.register_hotkey("window_keys", KEY, "Use the open window without a mouse: Tab, Space, Enter, Esc", _take_keys)
 
 
 func show(view: Dictionary) -> void:
@@ -118,7 +116,8 @@ func _find_font() -> void:
 		next.append_array(n.get_children())
 
 
-func _take_keys() -> void:
+## Shift and the key that opens the window. A key of its own would be taken from the game, also while we are closed.
+func take_keys() -> void:
 	if sheet == null or not sheet.visible:
 		return
 	if sheet.has_keys:

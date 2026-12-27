@@ -55,7 +55,7 @@ func _mod_init(the_api) -> void:
 	words = api.load_json("text/en.json", {})
 	api.register_setting("opens", {
 		"type": "choice", "label": "Open the window", "options": OPENS, "default": OPENS[0],
-		"description": "The window opens beside the vehicle you choose. The End key opens and closes it at any time.",
+		"description": "The window opens beside the vehicle you choose. The End key opens and closes it at any time. Shift and End lets you use it without a mouse: Tab, Space, Enter, Esc.",
 	})
 	var script: GDScript = api.load_script(WINDOW)
 	if script == null:
@@ -67,7 +67,7 @@ func _mod_init(the_api) -> void:
 	window.said.connect(_said)
 	if window is Node:
 		add_child(window)
-	api.register_hotkey("window", KEY, "Open or close the seats of the chosen vehicle", toggle)
+	api.register_hotkey("window", KEY, "Seats of the chosen vehicle. With Shift: use them without a mouse", toggle)
 
 
 func _process(delta: float) -> void:
@@ -162,9 +162,19 @@ func toggle() -> void:
 	var v = chosen(game)
 	if v == null:
 		return
-	if is_instance_valid(_shown) and _shown == v:
+	var open: bool = is_instance_valid(_shown) and _shown == v
+	if Input.is_key_pressed(KEY_SHIFT):
+		if not open:
+			_open(v)
+		window.take_keys()
+		return
+	if open:
 		_said({"do": "close"})
 		return
+	_open(v)
+
+
+func _open(v) -> void:
 	_shut = null
 	_asked = true
 	_look(v)

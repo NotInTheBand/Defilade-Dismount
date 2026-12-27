@@ -230,7 +230,11 @@ func _build() -> void:
 	_drawing.pressed.connect(_pick)
 	_drawing.pointed.connect(_point)
 	all.add_child(_drawing)
-	_info = look.label("", 13, look.SOFT, 480)
+	# With large text a sentence needs two lines. Both are kept free, so that nothing jumps while the mouse moves.
+	var lines := 1 if look.big <= 1.0 else 2
+	_info = look.paragraph("", lines, 13, look.SOFT, 480)
+	_info.custom_minimum_size.y = ceilf(look.font(480).get_height(look.px(13))) * lines + (lines - 1) * 3.0
+	_info.clip_text = true
 	all.add_child(_info)
 	_note = PanelContainer.new()
 	var back: StyleBoxFlat = look.box(Color(look.WARN, 0.1), 12, 7)

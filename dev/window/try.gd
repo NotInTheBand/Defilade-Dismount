@@ -180,6 +180,24 @@ func _run() -> void:
 	var changed := (Time.get_ticks_usec() - from) / 50000.0
 	ok(same < 5.0 and changed < 20.0, "the same again costs %.2f ms, a change %.2f ms" % [same, changed])
 
+	# Every reason can be read whole beside a long name, in every size of text.
+	for size in [100, 125, 150]:
+		window.follow({calm = true, text_size = size})
+		for word: String in window.look.words:
+			if not word.begins_with("why.") and word != "info.how" and word != "info.keys":
+				continue
+			var view: Dictionary = all.pickup.duplicate(true)
+			view.seats[0].man.merge({name = "Hargreaves", can_leave = false, why = word}, true)
+			window._at = -1
+			window.show_vehicle(view)
+			if word.begins_with("why."):
+				window._point(0)
+			else:
+				window._info.text = window.look.say(word)
+			await wait()
+			if window._info.get_line_count() > window._info.max_lines_visible:
+				ok(false, "cut off at %d: %s" % [size, window._info.text])
+
 	# Whatever comes in, it stays standing.
 	for strange in [{}, {seats = [{}]}, {id = 1, seats = [{at = Vector2(NAN, 0), man = {}}], riders = []}, {seats = [{part = "wing", man = {job = "cook", state = "asleep", name = "a\nb"}}]}]:
 		window.show_vehicle(strange)

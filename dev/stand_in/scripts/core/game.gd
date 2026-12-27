@@ -4,8 +4,10 @@ extends Node3D
 const Command := preload("res://scripts/ui/command.gd")
 const Vehicle := preload("res://scripts/vehicles/vehicle.gd")
 const Soldier := preload("res://scripts/units/soldier.gd")
+const Numbers := preload("res://scripts/core/net_game.gd")
 
 var command: Command
+var net_game := Numbers.new()
 var soldiers: Array = []
 var vehicles: Array = []
 var fighting := true
@@ -15,6 +17,7 @@ func _init() -> void:
 	command = Command.new()
 	command.game = self
 	add_child(command)
+	add_child(net_game)
 
 
 func vehicle(kind: String, team := 0, inside := 0, top := 0) -> Vehicle:
@@ -30,6 +33,7 @@ func vehicle(kind: String, team := 0, inside := 0, top := 0) -> Vehicle:
 		man.on_hull = i >= inside
 		man.visible = man.on_hull
 	v.count()
+	net_game.known[net_game.id_of(v)] = v
 	return v
 
 
@@ -38,11 +42,9 @@ func soldier(team := 0) -> Soldier:
 	add_child(man)
 	man.be(soldiers.size(), team)
 	soldiers.append(man)
+	net_game.known[net_game.id_of(man)] = man
 	return man
 
 
-# What the parts look up by number, because men and vehicles themselves can't be sent to another program.
-class Numbers extends RefCounted:
-	func id_of(what) -> int: return int(what.get_instance_id() & 0x7fffffff)
-	func obj(id: int): return known.get(id)
-	var known := {}
+func human_team(team: int) -> bool:
+	return team == 0

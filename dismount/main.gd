@@ -84,6 +84,8 @@ func _process(delta: float) -> void:
 		_check()
 	if off.has("main") or off.has("aboard"):
 		return
+	if parts.has("way") and not off.has("way"):
+		parts["way"].tick(delta)
 	_beat -= delta
 	if _beat <= 0.0:
 		_beat = EVERY

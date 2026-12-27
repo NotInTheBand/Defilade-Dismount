@@ -19,7 +19,7 @@ var api
 var sheet
 var _layer: CanvasLayer
 var _wishes := {}
-var _has_font := false
+var _looks_for_font := 3           # so often it is looked for
 
 
 func setup(the_api, words: Dictionary) -> void:
@@ -94,11 +94,12 @@ func _follow() -> void:
 
 ## The game's own font, from the first of its labels that has one, so that our window looks at home.
 func _find_font() -> void:
-	if _has_font:
+	if _looks_for_font <= 0:
 		return
 	var game = api.get_game()
 	if not is_instance_valid(game):
 		return
+	_looks_for_font -= 1
 	var next: Array = [game]
 	var usual := ThemeDB.fallback_font
 	for i in 3000:
@@ -110,7 +111,7 @@ func _find_font() -> void:
 			while font is FontVariation and font.base_font != null:
 				font = font.base_font
 			if font is FontFile and font != usual:
-				_has_font = true
+				_looks_for_font = 0
 				sheet.use_font(font)
 				return
 		next.append_array(n.get_children())

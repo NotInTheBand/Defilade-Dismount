@@ -1,29 +1,48 @@
 # Dismount
 
+![Dismount: a carrier with its lid off, men at their seats and getting out](docs/pictures/header.jpg)
+
 **See who sits where in your vehicles, and get them out one by one or all at once.** A mod for the Steam game Defilade.
 
 > **In the making.** There is no download yet, and nothing here has been tried in the real game so far. This page describes what version 0.1.0 is built to do.
 
-Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the cross beside a man to send him out, or let everybody out with one button.
+Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the arrow beside a man to get him out, pick several and get those out, or let everybody out with one button.
+
+![The window for a Black Hawk: nine men at their seats, two of them picked](docs/pictures/window.jpg)
+
+*The mod's own window with made-up men, not a picture from the game.*
 
 ## What it does
 
 - **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. Vehicles whose own drawing isn't finished, or that another mod adds, get a plain one with the same seats.
 - **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
+- **Changed your mind?** Men who got out through the window can be called back in.
 - **Men on the roof, too.** Riders on top of a tank or carrier are shown at the places where they sit.
 - **Made to be read.** Large text, stronger contrast, less motion, and no information that only a colour tells.
-- **Out of the way.** It opens for the vehicle you choose and closes with one press. Under F9 you decide when it opens and on which side of the screen.
+- **Out of the way.** The key End opens and closes it. Under F9 you decide when it opens by itself (when men are aboard, for every vehicle, or never) and on which side of the screen.
 
 It shows only your own vehicles, never an enemy's or an ally's. It never changes the game's own files.
 
 ## Good to know
 
-- **Driver and gunner stay.** They belong to the vehicle, and the game has no order that lets them out. They are shown without a cross.
-- **Helicopters in the air** rope everybody down together. A single man can only leave on the ground.
-- **In a match with others,** a single man who gets out takes cover behind the vehicle, because that is the order the game has for it. Everybody out works as usual.
+- **Driver and gunner stay.** They belong to the vehicle, and the game has no order that lets them out. They are shown with a lock.
+- **Helicopters in the air** rope everybody down together. A single man can only leave on the ground, and the window can tell the helicopter to land.
+- **A single man gets out behind the vehicle** and stays there until you send him on.
 - **Places inside are ours.** The game knows who is aboard, but not on which seat inside each man sits. So the drawing gives everybody a place and keeps it until they leave. Places on top are the game's own.
 - It gives the orders that the game already has. Nobody gets out faster or in a way that isn't possible without the mod.
+
+## Without a mouse
+
+| Key | What it does |
+|---|---|
+| End | Opens and closes the window |
+| Shift+End | Gives the keys to the window |
+| Tab, arrows | The next man |
+| Space | Picks him |
+| Enter | Gets out who is picked, or the man you are at |
+| Shift+Enter | Everyone out |
+| Esc | Gives the keys back to the game |
 
 ## Online
 

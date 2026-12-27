@@ -7,4 +7,4 @@ What players notice, newest first.
 The first version, not published yet.
 
 - Choose one of your vehicles and see who is aboard: names, jobs and places on a drawing of that vehicle.
-- Send out one man, or everybody.
+- Get one man out, several, or everybody, and call them back in.

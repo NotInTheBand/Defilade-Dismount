@@ -154,6 +154,7 @@ func _not_riders() -> void:
 func _crew() -> void:
 	var v = game.vehicle("TANK")
 	v.bay.seats = 0
+	v.bay.places = []
 	v.crew.alive = [false, true]
 	var view: Dictionary = aboard.read(v)
 	ok("a lost driver leaves an empty seat", view["seats"][0]["man"] == null and view["seats"][0]["why"] == "why.seat_lost" and view["riders"] == [0, 0])

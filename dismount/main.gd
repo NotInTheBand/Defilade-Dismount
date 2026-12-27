@@ -143,6 +143,8 @@ func _look(v) -> void:
 		_close()
 		return
 	_shown = v
+	if view.get("soon", false):
+		_wait = 0.0
 	window.show(view)
 
 

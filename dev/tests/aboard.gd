@@ -205,7 +205,7 @@ func _drawings() -> void:
 			if image.get_pixelv(Vector2i(at * Vector2(959, 479))).a < 0.5:
 				wrong.append("%s: %s sits in the air" % [look, id])
 			for other in made["seats"]:
-				if other < id and ((made["seats"][other] - at) * Vector2(960, 480)).length() < 34:
+				if other < id and plain._apart(made["seats"][other], at) < 36:
 					wrong.append("%s: %s on %s" % [look, id, other])
 	ok("%d vehicles have a drawing, with everybody in it and apart: %s" % [looks.size(), wrong], wrong.is_empty())
 	var one: Dictionary = plain.make("", {"shape": {}, "box": Vector3(16, 9, 4), "crew": 2, "inside": 30, "top": [], "air": true})
@@ -229,7 +229,22 @@ func _painted() -> void:
 	aboard.setup(api, {"plain": plain, "orders": orders})
 	var v = game.vehicle("TRUCK", 0, 3)
 	var view: Dictionary = aboard.read(v)
-	ok("the painted picture", view["seats"][0]["at"].is_equal_approx(Vector2(0.8, 0.3)) and view["picture_top"] == null)
+	var tries := 0
+	while view["soon"] and tries < 500:
+		OS.delay_msec(2)
+		tries += 1
+		view = aboard.read(v)
+	ok("the painted picture", view["picture"].get_size() == Vector2(960, 480) and view["seats"][0]["at"].is_equal_approx(Vector2(0.8, 0.3)) and view["picture_top"] == null)
 	v.bay.seats = 14
 	ok("the plain one for more seats", aboard.read(v)["seats"].size() == 16 and not aboard.read(v)["seats"][0]["at"].is_equal_approx(Vector2(0.8, 0.3)))
+	FileAccess.open(folder.path_join("vehicles/truck.png"), FileAccess.WRITE).store_string("no picture")
+	v.bay.seats = 12
+	aboard.let_go()
+	view = aboard.read(v)
+	aboard.let_go()                    # while it is being read
+	view = aboard.read(v)
+	while view["soon"]:
+		OS.delay_msec(2)
+		view = aboard.read(v)
+	ok("the plain one if the painted one is damaged", view["picture"] != null and not view["seats"][0]["at"].is_equal_approx(Vector2(0.8, 0.3)))
 	_go()

@@ -39,6 +39,7 @@ var _orders = null
 var _looks := {}
 var _jobs := {}                  # number of the game's kind of soldier -> "rifleman"
 var _drawings := {}              # look -> {picture, picture_top, size, scale, origin, seats}, or {} if there is no picture
+var _reading := {}               # look -> [task, what it has read]
 var _kept := {}                  # number of a vehicle -> {number of a man: his place inside, from 0}
 
 
@@ -51,6 +52,10 @@ func setup(api, parts: Dictionary) -> void:
 
 
 func let_go() -> void:
+	for look in _reading:
+		WorkerThreadPool.wait_for_task_completion(_reading[look][0])
+	_reading.clear()
+	_drawings.clear()
 	_kept.clear()
 
 
@@ -110,7 +115,7 @@ func read(v) -> Dictionary:
 		"everyone": _ask("why_not_all", [v], "why.no_orders"),
 		"everyone_says": "foot.ropes" if ropes else "foot.everyone",
 		"can_land": _ask("can_land", [v], false), "out": _outside(v),
-		"seats": seats,
+		"seats": seats, "soon": _reading.has(look),    # look again in the next frame: the picture is on its way
 	}
 
 
@@ -353,6 +358,7 @@ func _place(part: String, i: int, known: Dictionary) -> Array:
 func _drawing(v, look: String, crew: int, room: int, tops: Array) -> Dictionary:
 	if not _drawings.has(look):
 		_drawings[look] = _painted(look)
+	_is_reading(look)
 	var painted: Dictionary = _drawings[look]
 	if not painted.is_empty() and _has_all(painted["seats"], crew, room):
 		return painted
@@ -375,24 +381,43 @@ func _painted(look: String) -> Dictionary:
 	if not look.is_valid_filename() or not FileAccess.file_exists(base + ".json"):
 		return {}
 	var told = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
-	var picture := _picture(base + ".png")
-	if picture == null or not told is Dictionary or not told.has_all(["size", "scale", "origin", "seats"]):
+	if not FileAccess.file_exists(base + ".png") or not told is Dictionary or not told.has_all(["size", "scale", "origin", "seats"]):
 		return {}
-	var out := {"picture": picture, "picture_top": _picture(base + "_top.png"), "size": Vector2(told["size"][0], told["size"][1]),
+	var out := {"picture": null, "picture_top": null, "size": Vector2(told["size"][0], told["size"][1]),
 			"scale": float(told["scale"]), "origin": Vector2(told["origin"][0], told["origin"][1]), "seats": {}, "lifts": {}}
 	for seat in told["seats"]:
 		out["seats"][str(seat["id"])] = Vector2(seat["uv"][0], seat["uv"][1])
 		out["lifts"][str(seat["id"])] = float(seat.get("lift", 0.0))
+	var into := {}
+	var files := {"picture": base + ".png", "picture_top": base + "_top.png"}
+	_reading[look] = [WorkerThreadPool.add_task(_read_pictures.bind(files, into)), into]
 	return out
 
 
-func _picture(path: String) -> Texture2D:
-	if not FileAccess.file_exists(path):
-		return null
-	var image := Image.new()
-	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
-		return null
-	return ImageTexture.create_from_image(image)
+# Reading a picture takes longer than a frame, so it happens beside the game. The next looks at the vehicle fetch it.
+static func _read_pictures(files: Dictionary, into: Dictionary) -> void:
+	for name in files:
+		if FileAccess.file_exists(files[name]):
+			var image := Image.new()
+			if image.load_png_from_buffer(FileAccess.get_file_as_bytes(files[name])) == OK:
+				into[name] = image
+
+
+# True while its pictures are still being read.
+func _is_reading(look: String) -> bool:
+	if not _reading.has(look):
+		return false
+	if not WorkerThreadPool.is_task_completed(_reading[look][0]):
+		return true
+	WorkerThreadPool.wait_for_task_completion(_reading[look][0])
+	var images: Dictionary = _reading[look][1]
+	_reading.erase(look)
+	if not images.has("picture"):       # damaged: the plain drawing takes its place
+		_drawings[look] = {}
+		return false
+	for name in images:
+		_drawings[look][name] = ImageTexture.create_from_image(images[name])
+	return false
 
 
 # How far above the game's place, which is at the man's feet or seat, his sign belongs.

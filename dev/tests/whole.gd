@@ -30,6 +30,7 @@ func _initialize() -> void:
 			break
 		await _choose_and_look()
 		await _send_out()
+		await _several()
 		await _not_ours()
 		await _go()
 	quit(1 if bad else 0)
@@ -93,6 +94,43 @@ func _send_out() -> void:
 	mod._said({"do": "everyone_out"})
 	await wait(0.6)
 	ok("everybody is out", truck.riders().is_empty())
+
+
+func _several() -> void:
+	var command = game.command
+	var empty = game.vehicle("APC", 0)
+	var full = game.vehicle("TRUCK", 0, 12)
+	var some = game.vehicle("APC", 0, 3)
+	var other = game.vehicle("APC", 0, 0)
+	command.choose(null)
+	await wait(0.3)
+	mod.toggle()
+	ok("with nothing chosen the key opens the list", mod._open and mod._shown == null)
+	mod.toggle()
+	command.selected_vehicles = [empty, full, some]
+	await wait(0.3)
+	ok("of several, the first with men is shown", mod._shown == full)
+	var fleet: Array = mod._fleet(game, mod.chosen(game))
+	ok("the chosen ones come first in the list", fleet.slice(0, 3).map(func(one): return one["id"]) == [empty, full, some].map(func(v): return v.get_instance_id()))
+	ok("with 0 of 12 and 12 of 12", [fleet[0]["men"], fleet[0]["seats"], fleet[1]["men"], fleet[1]["seats"]] == [0, 12, 12, 12])
+	mod._said({"do": "show", "id": some.get_instance_id()})
+	await wait(0.3)
+	ok("the next one is shown, and all stay chosen", mod._shown == some and command.selected_vehicles.size() == 3)
+	mod._said({"do": "everyone_out"})
+	await wait(0.6)
+	ok("only its men get out", some.riders().is_empty() and full.riders().size() == 12 and command.selected_vehicles.size() == 3)
+	some.free()
+	await wait(0.3)
+	ok("when it is lost another one is shown", mod._shown == full)
+	mod._said({"do": "choose", "id": other.get_instance_id()})
+	await wait(0.4)
+	ok("one from the list is chosen in the game and shown, also empty", command.selected_vehicles == [other] and mod._shown == other)
+	var enemy = game.vehicle("TRUCK", 1, 3)
+	mod._said({"do": "choose", "id": enemy.get_instance_id()})
+	ok("an enemy's isn't in the list and can't be chosen", command.selected_vehicles == [other] and mod._fleet(game, []).all(func(one): return one["id"] != enemy.get_instance_id()))
+	command.choose(null)
+	await wait(0.3)
+	ok("nothing chosen closes it", not mod._open)
 
 
 func _not_ours() -> void:

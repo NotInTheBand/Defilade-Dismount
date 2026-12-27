@@ -164,9 +164,15 @@ func _free_spot(at: Vector3, taken: Array) -> Vector3:
 			if ring > 0 and (absf(spot.x) > _box.x * 0.5 - 0.3 or absf(spot.y) > _box.y * 0.5 - 0.3):
 				continue
 			var sign_at := _part(spot + Vector3(0, 0, 0.3))
-			if taken.all(func(other): return ((other - sign_at) * Vector2(SIZE)).length() >= LEAST_APART * SIZE.x):
+			if taken.all(func(other): return _apart(other, sign_at) >= LEAST_APART * SIZE.x):
 				return spot
 	return at
+
+
+# The signs are square, so one direction is enough.
+static func _apart(a: Vector2, b: Vector2) -> float:
+	var between := ((a - b) * Vector2(SIZE)).abs()
+	return maxf(between.x, between.y)
 
 
 # An opened part with its real extent: a bed reaches as far as men sit in it, and the near wall never hides them.

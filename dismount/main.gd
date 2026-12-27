@@ -167,6 +167,9 @@ func _look(game, some: Array) -> void:
 		_close()
 		return
 	_open = true
+	# Its drawing is still being read.
+	if view.get("soon", false):
+		_wait = 0.0
 	window.show(view)
 
 

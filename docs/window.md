@@ -18,7 +18,7 @@ godot --headless --path dev/window -- --try
 | `close()` | Away with it. |
 | `follow(wishes)` | `text_size` (100 to 150), `contrast`, `calm` (nothing moves), `right` (the right side of the screen). |
 | `use_font(font)` | The font of one of the game's own controls. |
-| `take_keys()`, `give_keys_back()` | Until `take_keys` (Home) the window takes no key at all. Then a hidden field has the focus, by which the game leaves the keys alone, as when somebody writes. |
+| `take_keys()`, `give_keys_back()` | Until `take_keys` (Shift+End) the window takes no key at all. Then a hidden field has the focus, by which the game leaves the keys alone, as when somebody writes. |
 | `covers(point)` | Whether a point of the screen is on it. |
 | `short`, `corner` | Without the list, and where the player has moved it (`INF`: not at all). Both can be kept and set again. |
 

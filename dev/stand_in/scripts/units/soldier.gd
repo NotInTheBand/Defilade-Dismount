@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 class Brain extends RefCounted:
 	var body
+	var suspended := false         # still climbing out: he hears nothing
 
 class Record extends RefCounted:
 	var first := ""
@@ -13,6 +14,10 @@ const LAST := ["Marsh", "Okoro", "Petit", "Quill", "Rosen", "Sato", "Tran"]
 
 var team := 0
 var dead := false
+var downed := false
+var surrendered := false
+var hull_body                     # not null while he walks along with a vehicle
+var doing := ""                   # what he was told last: "cover", "stay", "go", "board"
 var carrier
 var on_hull := false
 var brain := Brain.new()

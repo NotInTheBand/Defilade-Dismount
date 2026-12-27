@@ -84,6 +84,7 @@ func _send_out() -> void:
 	ok("four men can leave (%d)" % ids.size(), ids.size() == 4)
 	if ids.size() != 4:
 		return
+	ok("and they sit there quietly", view["seats"].all(func(seat): return seat["man"] == null or seat["man"]["state"] == "fine"))
 	var one: Array = mod.parts["aboard"].men(truck, [ids[1]])
 	mod._said({"do": "out", "men": [ids[1]]})
 	await wait(0.6)
@@ -104,6 +105,11 @@ func _not_ours() -> void:
 	game.command.choose(ally)
 	await wait(0.3)
 	ok("nor about an ally's", mod._shown == null)
+	var tank = game.vehicle("TANK", 0, 0, 4)
+	game.command.choose(tank)
+	await wait(0.3)
+	var on_it: Dictionary = mod.parts["aboard"].read(tank)
+	ok("four men ride on a tank, all known by name", on_it["riders"] == [4, 6] and on_it["more"] == 0)
 	var lost = game.vehicle("TRUCK", 0, 3)
 	game.command.choose(lost)
 	await wait(0.3)

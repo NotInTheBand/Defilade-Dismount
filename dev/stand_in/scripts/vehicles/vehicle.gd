@@ -28,6 +28,10 @@ func be(the_kind: String, the_team: int) -> void:
 		heli = Helicopter.new()
 	bay = Bay.new()
 	bay.vehicle = self
+	if the_kind == "TANK":
+		bay.seats = 0
+		for i in 6:
+			bay.places.append({"at": Vector3(-0.3 if i % 2 == 0 else 0.3, 0.55, 0.15 + 0.12 * floori(i / 2.0))})
 	add_child(bay)
 
 func ride_xf() -> Transform3D:
@@ -53,6 +57,7 @@ func _is_out(man) -> void:
 	man.carrier = null
 	man.on_hull = false
 	man.visible = true
+	man.bay_hidden = false
 	man.position = position + Vector3(-4, 0, 0)
 	count()
 
@@ -61,6 +66,7 @@ func takes(man) -> void:
 	bay.seated.append(man)
 	man.carrier = self
 	man.visible = false
+	man.bay_hidden = true
 	count()
 
 func count() -> void:

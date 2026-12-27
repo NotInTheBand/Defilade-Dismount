@@ -32,6 +32,9 @@ func vehicle(kind: String, team := 0, inside := 0, top := 0) -> Vehicle:
 		man.carrier = v
 		man.on_hull = i >= inside
 		man.visible = man.on_hull
+		man.bay_hidden = not man.on_hull
+		if man.on_hull and i - inside < v.bay.places.size():
+			man.position = v.bay.places[i - inside]["at"] * Vehicle.HULL[v.kind]
 	v.count()
 	net_game.known[net_game.id_of(v)] = v
 	return v

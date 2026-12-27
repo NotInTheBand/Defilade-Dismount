@@ -161,6 +161,7 @@ func toggle() -> void:
 		return
 	var v = chosen(game)
 	if v == null:
+		api.notify(say("main.choose"), "info", 3.0)
 		return
 	var open: bool = is_instance_valid(_shown) and _shown == v
 	if Input.is_key_pressed(KEY_SHIFT):

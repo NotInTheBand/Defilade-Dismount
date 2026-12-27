@@ -1,0 +1,46 @@
+# How Dismount is put together
+
+For everybody who works on the mod. What players need is in the [README](../README.md).
+
+## Parts
+
+| File in `dismount/` | What it does |
+|---|---|
+| `main.gd` | Connects the parts. Finds the chosen vehicle, asks who is aboard about 5 times a second, hands that to the window, passes on what was pressed. |
+| `game/aboard.gd` | `read(v)` says who sits where, as plain data. `men(v, ids)` finds the men behind the numbers in it. |
+| `game/plain.gd` | A plain drawing for a vehicle without one of its own. |
+| `game/orders.gd` | Gives the orders: `out`, `everyone`, `stay`, `back_in`, `land`. Each returns `""` or the key of a sentence that says why not. |
+| `game/way.gd` | Which way an order goes, depending on where the battle is worked out. |
+| `window/window.gd` | The window. Knows neither the game nor files. `show(view)`, `close()`, and the signal `said(message)`. |
+| `vehicles/` | The drawings: `<look>.png`, perhaps `<look>_top.png`, and `<look>.json` with the seats. |
+| `text/en.json` | Every word a player reads. |
+
+## Rules
+
+- Only the player's own vehicles. Nothing about an enemy's or an ally's, not even that somebody is aboard.
+- Only orders that a player can give in the game, in the same way. Never move or change a man ourselves.
+- Each script in `game/` lists what it uses of the game in `NEEDS`. If something is missing, that part stays off and the player is told.
+- Values from the game can be deleted objects: `is_instance_valid(v)` comes before everything else.
+- A window may only show a battle that is worked out in another program. That is the usual case, so every test runs in both.
+- No `class_name` and no `preload`: DefiladeSE loads the scripts from text.
+
+## Drawings
+
+960 x 480, transparent, the vehicle's nose to the right, seen from 50 degrees above its right side with the roof off.
+
+```
+{"size": [960, 480], "scale": 90, "origin": [480, 300],
+ "seats": [{"id": "inside_1", "at": [0.4, 0.6, 1.1], "uv": [0.52, 0.41], "layer": "in"}]}
+```
+
+`at` is forward, left and height in metres. On the drawing that is `x = origin.x + scale * forward` and `y = origin.y - scale * (left * sin 50 + height * cos 50)`. Seats are called `driver`, `gunner`, `inside_1`, `inside_2` and so on, and `top_1`, `top_2`.
+
+## Checks
+
+`python3 dev/check.py` runs all of them, with Godot 4.7.1 as `godot` or in the variable `GODOT`. `--only whole` runs one. `dev/stand_in` is a made-up game with nothing of Defilade but the names the mod uses. A test in `dev/tests/` runs by itself with:
+
+```
+godot --headless --path dev/stand_in --script ../tests/whole.gd
+```
+
+What passes there isn't yet tried in Defilade.

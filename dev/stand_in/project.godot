@@ -1,0 +1,12 @@
+; A made-up game for tests. It has nothing from Defilade but the names the mod uses.
+config_version=5
+
+[application]
+config/name="Dismount stand-in"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

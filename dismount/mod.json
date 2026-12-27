@@ -1,0 +1,8 @@
+{
+	"id": "dismount",
+	"name": "Dismount",
+	"version": "0.1.0",
+	"author": "NotInTheBand",
+	"description": "See who sits where in each of your vehicles, and let out one man or everybody.",
+	"entry": "main.gd"
+}

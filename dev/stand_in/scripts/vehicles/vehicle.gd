@@ -6,8 +6,10 @@ const Bay := preload("res://scripts/vehicles/troop_bay.gd")
 const Crew := preload("res://scripts/vehicles/vehicle_crew.gd")
 const Helicopter := preload("res://scripts/vehicles/helicopter.gd")
 enum Kind { TANK, APC, TRUCK, HIND }
+const HULL := {Kind.TANK: Vector3(3.6, 2.6, 7.0), Kind.APC: Vector3(2.8, 2.4, 5.2), Kind.TRUCK: Vector3(2.5, 2.8, 6.4), Kind.HIND: Vector3(6, 3, 17)}
 
 var kind := 0
+var variant := -1
 var team := 0
 var dead := false
 var bay: Bay
@@ -27,6 +29,12 @@ func be(the_kind: String, the_team: int) -> void:
 	bay = Bay.new()
 	bay.vehicle = self
 	add_child(bay)
+
+func ride_xf() -> Transform3D:
+	return global_transform
+
+static func visual_of(the_kind: int, _team: int, _variant := 0) -> Array:
+	return ["res://made_up/%s.glb" % str(Kind.find_key(the_kind)).to_lower()]
 
 # All riders, also in a window that isn't told who is in the bay.
 func riders() -> Array:

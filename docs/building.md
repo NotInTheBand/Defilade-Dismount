@@ -44,3 +44,9 @@ godot --headless --path dev/stand_in --script ../tests/whole.gd
 ```
 
 What passes there isn't yet tried in Defilade.
+
+## Vehicles without a painted drawing
+
+`game/plain.gd` draws every vehicle in code, in the same view, from a few numbers in `looks.json`. Its top says what they mean. So a vehicle of another mod, or a new one, gets a plain drawing with a seat for everybody. A painted one in `vehicles/` always goes first, unless it has too few seats. `name` in `looks.json` is what the window calls the vehicle, and `inside` and `top` choose the word for the places there (`place.` in `text/en.json`).
+
+A vehicle's look is the name of the game's model file in small letters. Three are named differently: `ammo_` goes before that of an ammunition carrier, `_howitzer` behind that of a lorry with a howitzer, and the lorry with an open bed is `m35_open`.

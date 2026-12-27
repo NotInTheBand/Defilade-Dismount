@@ -14,6 +14,7 @@ var queue: Array = []             # [man, seconds until he is out]
 var door := 0.0                   # seconds for one man to get out. 0: all at once
 var walk := 0.0                   # seconds until a man who was called is in
 var seats := 12
+var places: Array = []             # on top: [{at: parts of the hull, x right, y up, z back}]
 
 
 func aboard() -> int:
@@ -48,4 +49,4 @@ func step(seconds: float) -> void:
 		if claimed[man] <= 0.0:
 			vehicle.takes(man)
 func top_capacity() -> int: return plan().size()
-func plan() -> Array: return []
+func plan() -> Array: return places

@@ -154,7 +154,8 @@ func _clean(v: Dictionary) -> Dictionary:
 	for s: Dictionary in seats.slice(0, MOST):
 		var part := str(s.get("part", "inside"))
 		var at: Variant = s.get("at")
-		var one := {place = look.plain(look.say(str(s.get("place", ""))), 40), part = part if part in PARTS else "inside", man = null,
+		var number := int(s.get("n", 0))
+		var one := {place = look.plain(look.say(str(s.get("place", ""))) + (" %d" % number if number > 0 else ""), 40), part = part if part in PARTS else "inside", man = null,
 			at = at.clamp(Vector2.ZERO, Vector2.ONE) if at is Vector2 and at.is_finite() else Vector2(0.5, 0.5)}
 		if s.get("man") is Dictionary:
 			var m: Dictionary = s.man

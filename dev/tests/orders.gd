@@ -75,6 +75,7 @@ func _initialize() -> void:
 		think_again()
 		helicopter()
 		things_vanish()
+		another_vehicle()
 		pause()
 	game.free()
 	quit(1 if bad else 0)
@@ -311,6 +312,32 @@ func things_vanish() -> void:
 	ok("and the next one works", v.riders().size() == 2 or not game.vehicles.has(v))
 	orders.let_go()
 	ok("nothing is kept", orders._leaving.is_empty() and orders._coming.is_empty() and orders._outside.is_empty())
+
+
+func another_vehicle() -> void:
+	var v = begin()
+	var other = game.vehicle("TRUCK", 0, 2)
+	var command = game.command
+	command.selected_men = [v.riders()[0].brain]
+	ok("another vehicle is chosen in place of all before", orders.choose(other) == "" and command.selected_vehicles == [other]
+			and command.selected_men.is_empty() and command.told.back() == ["choose", [other], -1])
+	ok("and the camera goes there only when asked", orders.look_at(v) == "" and command.told.back() == ["choose", [v], 0])
+	# The window can show one of several.
+	command.selected_vehicles = [v, other]
+	var man = other.riders()[0]
+	ok("one man out of the second of two chosen", orders.out(other, [man]) == "")
+	pass_time(3.0)
+	ok("only he, and both are still chosen", man.carrier == null and other.riders().size() == 1 and v.riders().size() == 4
+			and command.selected_vehicles == [v, other])
+	command.not_mine = [other]
+	ok("not somebody else's", orders.choose(other) == "why.not_yours")
+	command.not_mine = []
+	command.selected_vehicles = [other]
+	command.refuses = true
+	ok("the game says no", orders.choose(v) == "why.refused")
+	command.refuses = false
+	other.dead = true
+	ok("not a lost one", orders.choose(other) == "why.vehicle_gone" and orders.look_at(null) == "why.vehicle_gone")
 
 
 func pause() -> void:

@@ -1,0 +1,410 @@
+extends RefCounted
+# Who sits where in one vehicle, as plain data for the window. Only reads, never changes anything of the game.
+#
+#   setup(api, parts)           parts: {plain, orders, ...}. Without orders the view still comes, and nobody may get out
+#   read(v) -> Dictionary       the whole view (docs/building.md), or {} if there is nothing to show
+#   men(v, ids) -> Array        the soldiers behind the numbers in a view, only riders, and those we let out
+#   let_go()                    a battle is over, or the mod goes
+#
+# Words in a view are keys of the text file (`place.inside` with `n`, `why.crew`). Names of men and vehicles are plain text.
+#
+# In many windows (guests, and battles with a process of their own) the vehicle's own lists are empty. What arrives there is
+# each soldier's `carrier`. So we always go through the soldiers, and take the lists only for the order where they exist.
+# Prisoners and wounded are carried, too, and are no riders: see `_is_rider`.
+
+const NEEDS := {
+	"res://scripts/vehicles/vehicle.gd": ["HULL", "Kind", "kind", "team", "variant", "dead", "bay", "crew", "heli", "game", "visual_of/3", "ride_xf/0"],
+	"res://scripts/vehicles/troop_bay.gd": ["inside", "on_top", "plan/0", "inside_capacity/0", "top_capacity/0", "aboard/0", "putting_out/1"],
+	"res://scripts/vehicles/vehicle_crew.gd": ["alive", "men", "seats/0"],
+	"res://scripts/ui/hull_readout.gd": ["crew_of/1", "hull_name/1"],
+	"res://scripts/units/soldier.gd": ["carrier", "on_hull", "record", "cls", "hp", "dead", "downed", "surrendered", "team", "bay_hidden"],
+	"res://scripts/units/soldier_class.gd": ["Kind", "kind"],
+	"res://scripts/units/service_record.gd": ["id", "call_name/0", "title/1"],
+	"res://scripts/core/game.gd": ["soldiers"],
+}
+const VEHICLE := "res://scripts/vehicles/vehicle.gd"
+const READOUT := "res://scripts/ui/hull_readout.gd"
+const CLASSES := "res://scripts/units/soldier_class.gd"
+const OPEN_LORRY := "res://scripts/vehicles/open_lorry.gd"
+const DECK := "res://scripts/vehicles/deck_mount.gd"
+
+const HURT := 0.5             # below this part of his strength a man counts as wounded
+const FULL_HP := 100.0
+const SIN := 0.766044443      # the drawings look down at 50 degrees
+const COS := 0.642787610
+
+var _dir := ""
+var _plain = null
+var _orders = null
+var _looks := {}
+var _jobs := {}                  # number of the game's kind of soldier -> "rifleman"
+var _drawings := {}              # look -> {picture, picture_top, size, scale, origin, seats}, or {} if there is no picture
+var _kept := {}                  # number of a vehicle -> {number of a man: his place inside, from 0}
+
+
+func setup(api, parts: Dictionary) -> void:
+	_dir = str(api.mod_dir)
+	_plain = parts.get("plain")
+	_orders = parts.get("orders")
+	_looks = api.load_json("looks.json", {})
+	_drawings.clear()
+
+
+func let_go() -> void:
+	_kept.clear()
+
+
+func men(v, ids: Array) -> Array:
+	var out := []
+	for s in _riders(v):
+		if ids.has(s.get_instance_id()):
+			out.append(s)
+	for man in _ask("back_in_who", [v], []):       # those we let out, who can be called back
+		if ids.has(man.get_instance_id()):
+			out.append(man)
+	return out
+
+
+func read(v) -> Dictionary:
+	if not is_instance_valid(v) or v.dead:
+		return {}
+	var look := look_of(v)
+	var known: Dictionary = _looks.get(look, {})
+	var bay = v.bay if is_instance_valid(v.bay) else null
+	var plan: Array = bay.plan() if bay != null else []
+	var room := int(bay.inside_capacity()) if bay != null else 0
+	var crew := _crew(v)
+	var tops := _top_places(v, plan)
+	var drawing := _drawing(v, look, crew.size(), room, tops)
+
+	var riders := _riders(v)
+	var inside := []
+	var on_top := []
+	for s in riders:
+		(on_top if s.on_hull else inside).append(s)
+
+	var seats := []
+	for i in crew.size():
+		seats.append(_crew_seat(v, i, crew[i], drawing))
+	var placed := _keep_places(v, inside, room)
+	for i in room:
+		seats.append(_seat(v, "inside_%d" % (i + 1), _place("inside", i, known), "inside", drawing, placed.get(i)))
+	var above := _match_tops(v, bay, plan, on_top)
+	var for_launchers := _launchers_only(v)
+	for i in plan.size():
+		var seat := _seat(v, "top_%d" % (i + 1), _place("top", i, known), "top", drawing, above.get(i))
+		seat["at"] = _on_drawing(tops[i], drawing, _lift(drawing, i))
+		if for_launchers:
+			seat["why"] = "why.launchers"
+		seats.append(seat)
+
+	var shown := placed.size() + above.size()
+	var count := maxi(int(bay.aboard()) if bay != null else 0, shown)
+	var ropes: bool = is_instance_valid(v.heli) and v.heli.has_method("airborne") and v.heli.airborne()
+	return {
+		"id": v.get_instance_id(), "look": look,
+		"name": str(known.get("name", load(READOUT).hull_name(v))),
+		"note": "note.unmanned" if seats.is_empty() else "",
+		"picture": drawing.get("picture"), "picture_top": drawing.get("picture_top"), "size": drawing.get("size", Vector2(960, 480)),
+		"riders": [count, room + plan.size()], "more": count - shown,
+		"everyone": _ask("why_not_all", [v], "why.no_orders"),
+		"everyone_says": "foot.ropes" if ropes else "foot.everyone",
+		"can_land": _ask("can_land", [v], false), "out": _outside(v),
+		"seats": seats,
+	}
+
+
+# The name under which the drawings of this vehicle lie: that of the game's model, with three exceptions.
+func look_of(v) -> String:
+	var script: Script = load(VEHICLE)
+	var name := str(script.visual_of(int(v.kind), int(v.team), int(v.variant))[0]).get_file().get_basename().to_lower()
+	match _kind_name(int(v.kind)):
+		"AMMO":
+			return "ammo_" + name
+		"ARTILLERY":
+			return name + "_howitzer"
+		"TRUCK":
+			if ResourceLoader.exists(OPEN_LORRY) and load(OPEN_LORRY).has_method("is_open") and load(OPEN_LORRY).is_open(v):
+				return "m35_open"
+	return name
+
+
+func _kind_name(kind: int) -> String:
+	var found = load(VEHICLE).get_script_constant_map().get("Kind", {}).find_key(kind)
+	return str(found) if found != null else ""
+
+
+# ---- men ----
+
+func _riders(v) -> Array:
+	var out := []
+	if not is_instance_valid(v) or not is_instance_valid(v.bay):
+		return out
+	var game = v.get("game")
+	if not is_instance_valid(game):
+		return out
+	var of_crew := _crew_numbers(v)
+	var list = game.soldiers
+	for i in list.size():
+		var s = list[i]
+		if is_instance_valid(s) and is_same(s.carrier, v) and _is_rider(v, s, of_crew):
+			out.append(s)
+	return out
+
+
+# Carried, but no riders: enemies taken prisoner, wounded on their way to the tent, and whoever took over a seat of the crew.
+func _is_rider(v, s, of_crew: Dictionary) -> bool:
+	if s.dead or s.downed or s.surrendered or int(s.team) != int(v.team):
+		return false
+	if is_instance_valid(s.get("evac_job")):
+		return false
+	if is_instance_valid(v.crew) and v.crew.men.has(s):
+		return false
+	return s.on_hull or s.record == null or not of_crew.has(int(s.record.id))
+
+
+func _crew_numbers(v) -> Dictionary:
+	var out := {}
+	for record in load(READOUT).crew_of(v):
+		if record != null and int(record.id) != 0:
+			out[int(record.id)] = true
+	return out
+
+
+# One entry for each seat of the crew: {record or null, lost}.
+func _crew(v) -> Array:
+	var records: Array = load(READOUT).crew_of(v)
+	var out := []
+	var count := 0
+	if is_instance_valid(v.heli):
+		count = maxi(records.size(), 2)
+	elif is_instance_valid(v.crew):
+		count = int(v.crew.seats())
+	for i in count:
+		var lost: bool = not is_instance_valid(v.heli) and i < v.crew.alive.size() and not v.crew.alive[i]
+		out.append({"record": records[i] if i < records.size() and not lost else null, "lost": lost})
+	return out
+
+
+func _crew_seat(v, i: int, who: Dictionary, drawing: Dictionary) -> Dictionary:
+	var id: String = ["driver", "gunner"][i] if i < 2 else "crew_%d" % (i + 1)
+	var word := "place." + ("gunner" if i > 0 else "driver")
+	if is_instance_valid(v.heli) and i == 0:
+		word = "place.pilot"
+	elif i == 1 and _kind_name(int(v.kind)) == "RADAR":
+		word = "place.operator"
+	var seat := {"id": id, "place": word, "n": 0, "part": "crew", "at": drawing.get("seats", {}).get(id, Vector2(0.5, 0.5)), "man": null, "why": ""}
+	if who["lost"]:
+		seat["why"] = "why.seat_lost"
+		return seat
+	seat["man"] = {"id": 0, "name": _name_in(who["record"]), "job": word.get_slice(".", 1), "state": "fine", "can_leave": false, "why": "why.crew"}
+	return seat
+
+
+func _seat(v, id: String, place: Array, part: String, drawing: Dictionary, s) -> Dictionary:
+	return {"id": id, "place": place[0], "n": place[1], "part": part, "at": drawing.get("seats", {}).get(id, Vector2(0.5, 0.5)),
+			"man": _man(v, s) if s != null else null, "why": ""}
+
+
+func _man(v, s) -> Dictionary:
+	var id: int = s.get_instance_id()
+	var state := "fine"
+	if v.bay.putting_out(s) or _ask("is_leaving", [v, s], false):
+		state = "leaving"
+	elif (not s.on_hull and not s.bay_hidden) or _ask("is_coming", [v, s], false):
+		state = "entering"
+	elif float(s.hp) < FULL_HP * HURT:
+		state = "wounded"
+	var why := str(_ask("why_not", [v, s], "why.no_orders"))
+	return {"id": id, "name": _name_in(s.record), "job": _job(s), "state": state, "can_leave": why == "" and state != "leaving",
+			"can_stay": state == "leaving" and _orders != null, "why": why}
+
+
+# Those we let out, who can still be called back.
+func _outside(v) -> Array:
+	return _ask("back_in_who", [v], []).map(func(s):
+		return {"id": s.get_instance_id(), "name": _name_in(s.record), "job": _job(s), "state": "coming_back" if _ask("is_coming", [v, s], false) else "out"})
+
+
+# The part with the orders knows who may get out and who was already told to.
+func _ask(what: String, about: Array, otherwise):
+	return _orders.callv(what, about) if _orders != null and _orders.has_method(what) else otherwise
+
+
+func _name_in(record) -> String:
+	if record == null:
+		return ""
+	return (str(record.title(true)) + " " + str(record.call_name())).strip_edges()
+
+
+func _job(s) -> String:
+	if _jobs.is_empty():
+		var kinds: Dictionary = load(CLASSES).get_script_constant_map().get("Kind", {})
+		for name in kinds:
+			_jobs[int(kinds[name])] = str(name).to_lower()
+	return _jobs.get(int(s.cls.kind), "rifleman") if s.cls != null else "rifleman"
+
+
+# ---- places ----
+
+# The game has no places inside, only a list. So the place is ours, and a man keeps it until he is out, also when others go first.
+# Gives {place from 0: soldier}. Who doesn't fit any more isn't in it, and the view counts him as one "more".
+func _keep_places(v, inside: Array, room: int) -> Dictionary:
+	if not _kept.has(v.get_instance_id()):
+		for id in _kept.keys():       # battles go by, and vehicles with them
+			if not is_instance_id_valid(id):
+				_kept.erase(id)
+	var kept: Dictionary = _kept.get_or_add(v.get_instance_id(), {})
+	var here := {}
+	for s in inside:
+		here[s.get_instance_id()] = s
+	for id in kept.keys():
+		if not here.has(id) or kept[id] >= room:
+			kept.erase(id)
+	var fresh := inside.filter(func(s): return not kept.has(s.get_instance_id()))
+	var order: Array = v.bay.inside
+	fresh.sort_custom(func(a, b):
+		var at_a := order.find(a)
+		var at_b := order.find(b)
+		return at_a < at_b if at_a != at_b else a.get_instance_id() < b.get_instance_id())
+	var taken := kept.values()
+	var next := 0
+	for s in fresh:
+		while taken.has(next):
+			next += 1
+		if next >= room:
+			break
+		kept[s.get_instance_id()] = next
+		next += 1
+	var out := {}
+	for id in kept:
+		out[kept[id]] = here[id]
+	return out
+
+
+# On top the places are the game's own. Where its list is known, the place is that in the list. Elsewhere it is the nearest one.
+func _match_tops(v, bay, plan: Array, on_top: Array) -> Dictionary:
+	var out := {}
+	if plan.is_empty():
+		return out
+	var list: Array = bay.on_top
+	var others := []
+	for s in on_top:
+		var i := list.find(s)
+		if i >= 0 and i < plan.size():
+			out[i] = s
+		else:
+			others.append(s)
+	if others.is_empty():
+		return out
+	var pairs := []
+	var into: Transform3D = v.ride_xf().affine_inverse()
+	for s in others:
+		var at: Vector3 = into * s.global_position
+		for i in plan.size():
+			if not out.has(i):
+				pairs.append([at.distance_squared_to(_turned(v, plan[i])), i, s])
+	pairs.sort_custom(func(a, b): return a[0] < b[0])
+	var done := []
+	for pair in pairs:
+		if not out.has(pair[1]) and not done.has(pair[2]):
+			out[pair[1]] = pair[2]
+			done.append(pair[2])
+	return out
+
+
+func _in_metres(v, seat: Dictionary) -> Vector3:
+	return seat["at"] * load(VEHICLE).HULL[int(v.kind)]
+
+
+# The digger's places turn with its upper part. The drawing doesn't.
+func _turned(v, seat: Dictionary) -> Vector3:
+	var at := _in_metres(v, seat)
+	var rig = v.get("digger_rig")
+	if seat.has("slew") and rig != null and is_instance_valid(rig):
+		at = Basis(Vector3.UP, float(rig.get("slew"))) * at
+	return at
+
+
+# As the drawings count: forward, left, height.
+func _top_places(v, plan: Array) -> Array:
+	return plan.map(func(seat):
+		var at := _in_metres(v, seat)
+		return Vector3(-at.z, -at.x, at.y))
+
+
+func _launchers_only(v) -> bool:
+	if not ResourceLoader.exists(DECK) or not load(DECK).has_method("only"):
+		return false
+	return load(DECK).only(v)
+
+
+# [key of the word, its number or 0]
+func _place(part: String, i: int, known: Dictionary) -> Array:
+	var words = known.get(part, part)
+	if words is Array:       # a word of its own for each place: ["front", "standing 1", "standing 2"]
+		return ["place." + str(words[i]).get_slice(" ", 0), int(str(words[i]).get_slice(" ", 1))] if i < words.size() else ["place." + part, i + 1]
+	return ["place." + str(words), i + 1]
+
+
+# ---- drawings ----
+
+# A painted picture if there is one with a place for everybody, otherwise the plain drawing.
+func _drawing(v, look: String, crew: int, room: int, tops: Array) -> Dictionary:
+	if not _drawings.has(look):
+		_drawings[look] = _painted(look)
+	var painted: Dictionary = _drawings[look]
+	if not painted.is_empty() and _has_all(painted["seats"], crew, room):
+		return painted
+	if _plain == null:
+		return {}
+	var hull: Vector3 = load(VEHICLE).HULL[int(v.kind)]
+	return _plain.make(look, {"shape": _looks.get(look, {}).get("shape", {}), "box": Vector3(hull.z, hull.x, hull.y), "crew": crew, "inside": room,
+			"top": tops, "air": is_instance_valid(v.heli)})
+
+
+func _has_all(seats: Dictionary, crew: int, room: int) -> bool:
+	for i in crew:
+		if i < 2 and not seats.has(["driver", "gunner"][i]):
+			return false
+	return room == 0 or seats.has("inside_%d" % room)
+
+
+func _painted(look: String) -> Dictionary:
+	var base := _dir.path_join("vehicles").path_join(look)
+	if not look.is_valid_filename() or not FileAccess.file_exists(base + ".json"):
+		return {}
+	var told = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+	var picture := _picture(base + ".png")
+	if picture == null or not told is Dictionary or not told.has_all(["size", "scale", "origin", "seats"]):
+		return {}
+	var out := {"picture": picture, "picture_top": _picture(base + "_top.png"), "size": Vector2(told["size"][0], told["size"][1]),
+			"scale": float(told["scale"]), "origin": Vector2(told["origin"][0], told["origin"][1]), "seats": {}, "lifts": {}}
+	for seat in told["seats"]:
+		out["seats"][str(seat["id"])] = Vector2(seat["uv"][0], seat["uv"][1])
+		out["lifts"][str(seat["id"])] = float(seat.get("lift", 0.0))
+	return out
+
+
+func _picture(path: String) -> Texture2D:
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.new()
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		return null
+	return ImageTexture.create_from_image(image)
+
+
+# How far above the game's place, which is at the man's feet or seat, his sign belongs.
+func _lift(drawing: Dictionary, i: int) -> float:
+	return drawing.get("lifts", {}).get("top_%d" % (i + 1), 0.0)
+
+
+# at: forward, left, height in metres. Gives 0 to 1 on the drawing.
+static func _on_drawing(at: Vector3, drawing: Dictionary, lift := 0.0) -> Vector2:
+	if not drawing.has("scale"):
+		return Vector2(0.5, 0.5)
+	var origin: Vector2 = drawing["origin"]
+	var scale: float = drawing["scale"]
+	var spot := Vector2(origin.x + scale * at.x, origin.y - scale * (at.y * SIN + (at.z + lift) * COS))
+	return (spot / drawing["size"]).clamp(Vector2.ZERO, Vector2.ONE)

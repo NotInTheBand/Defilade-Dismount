@@ -23,6 +23,16 @@ func choose(v) -> void:
 	selected_vehicles = [v] if v != null else []
 	selected_men = []
 
+# Chooses squads and vehicles. `look`: the number of the one the camera goes to, or -1.
+func hold_units(_squads: Array, hulls: Array, additive: bool, look := -1) -> void:
+	if refuses:
+		return
+	if not additive:
+		selected_men.clear()
+		selected_vehicles.clear()
+	selected_vehicles.append_array(hulls)
+	told.append(["choose", hulls, look])
+
 # Everybody gets out, one a step, unless the vehicle flies: then all at once.
 func unload_hull(v) -> bool:
 	if refuses or int(v.team) != team or v.bay == null or v.bay.aboard() <= 0:

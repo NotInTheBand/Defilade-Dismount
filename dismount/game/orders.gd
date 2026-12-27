@@ -40,6 +40,7 @@ const FOR := {
 		"res://scripts/vehicles/troop_bay.gd": ["keep_aboard/1"],
 	},
 	"land": {"res://scripts/ui/command.gd": ["land_hull/1"]},
+	"choose": {"res://scripts/ui/command.gd": ["hold_units/4", "selected_vehicles"]},
 }
 
 const HIS := &"his_ms" # Changes when the player gives a man an order, and then we leave him alone.
@@ -321,6 +322,27 @@ func land(v) -> String:
 		var why := _wrong_vehicle(v)
 		return why if why != "" else "why.no_landing"
 	return "" if _command(v).land_hull(v) else "why.refused"
+
+
+# Chooses this one vehicle in place of what was chosen before. The camera stays where it is.
+func choose(v) -> String:
+	return _choose(v, -1)
+
+
+# Chooses it, too, and takes the camera there.
+func look_at(v) -> String:
+	return _choose(v, 0)
+
+
+func _choose(v, look: int) -> String:
+	var why := _wrong_vehicle(v)
+	if why != "":
+		return why
+	if _is_off("choose"):
+		return "why.update"
+	var command = _command(v)
+	command.hold_units([], [v], false, look)
+	return "" if command.selected_vehicles.has(v) else "why.refused"
 
 
 # ---- What comes of them. About five times a second, also while the window is closed.

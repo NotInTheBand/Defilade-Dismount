@@ -1,6 +1,6 @@
 extends SceneTree
 # Tries dismount/game/way.gd with a made-up game and a made-up DefiladeSE. It needs nothing from Defilade:
-#   godot --headless --script dev/tests/way.gd
+#   godot --headless --path dev/stand_in --script ../tests/way.gd
 # Every line has to say `ok`.
 
 class Net:
@@ -91,11 +91,9 @@ func side(puppet: bool, place: String) -> Dictionary:
 
 
 func _initialize() -> void:
-	ours = load("res://dismount/game/way.gd") if ResourceLoader.exists("res://dismount/game/way.gd") else null
-	if ours == null:
-		ours = GDScript.new()
-		ours.source_code = FileAccess.get_file_as_string("dismount/game/way.gd")
-		ours.reload()
+	ours = GDScript.new()
+	ours.source_code = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../dismount/game/way.gd"))
+	ours.reload()
 	_which()
 	_across()
 	_hostile()

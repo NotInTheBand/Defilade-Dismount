@@ -17,7 +17,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 MOD = HOME / "dismount"
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or "godot"
-WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|^\s*BAD\b", re.M)
+WRONG = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|^\s*(BAD|WRONG)\b", re.M)
 FOR_PLAYERS = ["README.md", "README-players.txt", "CHANGELOG.md", "dismount/mod.json", "dismount/text/en.json"]
 LIMIT = 300        # seconds for one check
 

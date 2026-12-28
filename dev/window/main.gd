@@ -127,7 +127,7 @@ static func vehicles() -> Dictionary:
 	all.crowd = {id = 7, name = "A lorry from another mod with a very long name", picture = null, seats = seat_them(benches(40, 0.3, 0.6), 40)}
 	# Seven vehicles, three of them selected. The window shows the second of those.
 	var fleet := []
-	for v in [[11, "M113", 8, 11, true], [2, "Truck", 9, 12, true], [12, "M113 2", 0, 11, true], [13, "Pickup", 6, 6, false], [14, "UH-60 Black Hawk", 12, 12, false], [15, "BTR-80", 0, 14, false], [16, "BTR-80 2", 3, 14, false]]:
+	for v in [[11, "M113", 8, 11, true], [2, "Truck", 12, 12, true], [12, "M113 2", 0, 11, true], [13, "Pickup", 6, 6, false], [14, "UH-60 Black Hawk", 12, 12, false], [15, "BTR-80", 0, 14, false], [16, "BTR-80 2", 3, 14, false]]:
 		fleet.append({id = v[0], name = v[1], men = v[2], seats = v[3], chosen = v[4]})
 	all.fleet = all.truck.duplicate(true)
 	all.fleet.fleet = fleet

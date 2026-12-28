@@ -160,7 +160,7 @@ func _run() -> void:
 	ok(list._rows[14]._count.text == "12/12" and list._rows[15]._count.text == "0/14", "how full they are")
 	ok(not list.get_global_rect().intersects(window._pane.get_global_rect()) and window.covers(middle(list)), "beside the window, and the mouse belongs to it")
 	click(middle(list._sorts.get_child(1)))
-	ok(names.call() == ["UH-60 Black Hawk", "Truck", "M113", "Pickup", "BTR-80 2", "BTR-80", "M113 2"] and last().by_men, "the fullest first")
+	ok(names.call() == ["Truck", "UH-60 Black Hawk", "M113", "Pickup", "BTR-80 2", "BTR-80", "M113 2"] and last().by_men, "the fullest first")
 	click(middle(list._rows[13]))
 	ok(last() == {do = "choose", id = 13} and list.visible, "one that isn't selected gets selected, and the list stays")
 	click(middle(list._rows[12]))
@@ -172,7 +172,7 @@ func _run() -> void:
 	var next: Dictionary = all.fleet.duplicate(true)
 	next.merge({id = 12, seats = all.pickup.seats}, true)
 	next.fleet = next.fleet.filter(func(v: Dictionary) -> bool: return v.id != 14)
-	next.fleet[2].men = 11
+	next.fleet[2].men = 13
 	window.show_vehicle(next)
 	await wait()
 	ok(window._title.text == "M113 2" and window._index.text.begins_with("3 of 3") and window.picked.is_empty(), "the next vehicle, with its number, and nobody picked")

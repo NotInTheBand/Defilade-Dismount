@@ -77,7 +77,7 @@ func fill(new_seat: Dictionary, chosen: bool, here: bool, by_keys: bool) -> void
 	var state: String = man.state
 	_name.text = man.name
 	accessibility_name = "%s, %s, %s" % [man.name, look.say("job." + man.job), seat.place]
-	_out.accessibility_name = look.say("row.stay" if man.can_stay else "row.out", {name = man.name})
+	_out.accessibility_name = look.say("row.stay" if man.can_stay else "row.out", {name = man.name}) if man.can_leave or man.can_stay else man.why
 	_sign.kind = "tick" if chosen else "dead" if state == "dead" else man.job
 	_sign.colour = look.ACCENT if chosen else look.FAINT if state == "dead" else look.INK
 	_name.add_theme_color_override("font_color", look.FAINT if state == "dead" else look.INK)
@@ -86,8 +86,7 @@ func fill(new_seat: Dictionary, chosen: bool, here: bool, by_keys: bool) -> void
 	# As wide as its words, but the name comes first.
 	_place.custom_minimum_size.x = minf(ceilf(_place.get_theme_font("font").get_string_size(_place.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(12)).x) + 1.0, look.px(84))
 	_out.disabled = not (man.can_leave or man.can_stay)
-	_out_sign.kind = "out" if man.can_leave else "in" if man.can_stay else "" if state in ["leaving", "entering", "dead"] else "stays"
-	_out_sign.visible = _out_sign.kind != ""
+	_out_sign.kind = "out" if man.can_leave else "in" if man.can_stay else "no_out"
 	_out_sign.colour = look.ACCENT if not _out.disabled else look.FAINT
 	for x in [["normal", 0.045], ["hover", 0.1], ["pressed", 0.14]]:
 		var b: StyleBoxFlat = look.box(Color(look.ACCENT, 0.16 + x[1] * 0.6) if chosen else Color(1, 1, 1, x[1] + (0.055 if here else 0.0)), 0, 0)

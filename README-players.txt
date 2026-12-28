@@ -30,12 +30,13 @@ Using it
 - Without a mouse: Shift+End, then Tab, Space, Enter (out), Shift+Enter (everyone out),
   V (next vehicle), L (list of vehicles) and Esc.
 - Places inside the vehicle are ours: the game knows who is aboard, but not who sits on which seat.
+- Drag the window by its name to move it. A double click there puts it back.
 - It shows only your own vehicles. Nobody else in a match needs the mod.
 
 
 What was tried
 --------------
-- Nothing in the real game yet.
+- Nothing in the real game yet, and no match with others.
 
 
 Good to know

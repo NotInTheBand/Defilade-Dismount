@@ -802,6 +802,12 @@ func _tell(what: Dictionary) -> void:
 	_show_tip()
 
 
+## Rows find their places after a change, and lists scroll under the mouse. So the reason follows what it is about.
+func _process(_delta: float) -> void:
+	if _tip != null and _tip.visible:
+		_show_tip()
+
+
 func _show_tip() -> void:
 	if _tip == null:
 		return

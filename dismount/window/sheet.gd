@@ -35,6 +35,7 @@ var has_keys := false
 var _parts := {}
 var _pane: PanelContainer
 var _title: Label
+var _number: Label
 var _count: Label
 var _tabs: HBoxContainer
 var _drawing: Control
@@ -130,9 +131,12 @@ func show_vehicle(new_view: Dictionary) -> void:
 		picked.clear()
 		_at = -1
 		layer = "inside"
-		# Where everybody sits on top, that is what the player wants to see.
-		if _of("inside", clean).is_empty() or (_men("inside", clean).is_empty() and not _men("top", clean).is_empty()):
-			layer = "top"
+		# Where all riders sit on top, or only could sit there, that is what the player wants to see. The crew doesn't count.
+		for only_men: bool in [false, true]:
+			var below := _riders("inside", only_men, clean)
+			var above := _riders("top", only_men, clean)
+			if below + above > 0:
+				layer = "top" if below == 0 else "inside" if above == 0 or not only_men else layer
 	view = clean
 	if _of(layer).is_empty():
 		layer = "top" if layer == "inside" else "inside"
@@ -217,8 +221,8 @@ func _men(which: String, v := view) -> Array:
 	return all.filter(func(s: Array) -> bool: return s[1].part != "crew") + all.filter(func(s: Array) -> bool: return s[1].part == "crew")
 
 
-func _riders(which: String, only_men: bool) -> int:
-	return _of(which).filter(func(s: Array) -> bool: return s[1].part != "crew" and (s[1].man != null or not only_men)).size()
+func _riders(which: String, only_men: bool, v := view) -> int:
+	return _of(which, v).filter(func(s: Array) -> bool: return s[1].part != "crew" and (s[1].man != null or not only_men)).size()
 
 
 ## Everybody who can get out, on both layers.
@@ -333,6 +337,10 @@ func _build_head() -> Control:
 	_title = look.label("", 18, look.INK, 680)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
+	_number = look.label("", 18, look.INK, 680)
+	_number.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_number)
 	_tabs = look.row(4)
 	head.add_child(_tabs)
 	_count = look.label("", 14, look.SOFT, 560)
@@ -347,6 +355,19 @@ func _build_head() -> Control:
 	end.accessibility_name = look.say("head.close")
 	head.add_child(end)
 	return head
+
+
+## With a number behind it, the name is as wide as its words, or as what the others leave.
+func _fit_title() -> void:
+	if _head == null or not _number.visible:
+		_title.custom_minimum_size.x = 0.0
+		return
+	var others := 0.0
+	for c: Control in _head.get_children():
+		if c != _title and c.visible:
+			others += c.get_combined_minimum_size().x + look.px(6)
+	var wide: float = _title.get_theme_font("font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(18)).x + 1.0
+	_title.custom_minimum_size.x = clampf(ceilf(wide), 0.0, maxf(_pane.custom_minimum_size.x - PADDING * 2.0 - others, 0.0))
 
 
 func _wide_as_its_words(b: Button) -> void:
@@ -417,8 +438,13 @@ func _refresh() -> void:
 		return
 	var here := _of(layer)
 	var men := _men(layer)
-	_title.text = view.name
+	var split: PackedStringArray = look.name_and_number(view.name)
+	_title.text = split[0]
+	_number.text = split[1]
+	_number.visible = split[1] != ""
+	_title.size_flags_horizontal = Control.SIZE_FILL if _number.visible else Control.SIZE_EXPAND_FILL
 	_fill_tabs()
+	_fit_title()
 	_drawing.picked = picked
 	_drawing.by_keys = has_keys and not _in_list
 	_drawing.at = _at
@@ -494,6 +520,8 @@ func _open_list(open: bool) -> void:
 	listed = open
 	said.emit(_shape())
 	_refresh()
+	if open:
+		_fleet.show_it()
 
 
 ## Another vehicle. One that is selected is only shown, any other is selected in the game first. The next view brings it.
@@ -531,7 +559,7 @@ func _fill_tabs() -> void:
 	for b: Button in _tabs.get_children():
 		var which: String = b.get_meta("which")
 		var on := which == layer
-		b.text = look.say("layer." + which, {men = _riders(which, true), seats = _riders(which, false)})
+		b.text = look.say("layer." + (which if _riders(which, false) > 0 else "crew"), {men = _riders(which, true), seats = _riders(which, false)})
 		look.tab(b, on)
 
 
@@ -602,6 +630,7 @@ func _fit() -> void:
 	var room := size - Vector2(16, 16)
 	var wide := minf(WIDTH * clampf(look.big, 1.0, 1.2), room.x)
 	_pane.custom_minimum_size.x = wide
+	_fit_title()
 	var inner := wide - PADDING * 2.0
 	var picture := inner * 0.5
 	var rows := ceili(maxi(_rows.size(), 1) / float(_grid.columns))
@@ -631,7 +660,7 @@ func _fit() -> void:
 func _put() -> void:
 	if _pane == null or view.is_empty():
 		return
-	var narrow := minf(296.0 * clampf(look.big, 1.0, 1.5), size.x - 16.0)
+	var narrow := minf(316.0 * clampf(look.big, 1.0, 1.4), size.x - 16.0)
 	var alone := _is_alone()
 	var high := _pane.get_combined_minimum_size() if not alone else Vector2(narrow, clampf(_fleet.wish(), 0.0, size.y - 16.0))
 	var foot := Vector2(size.x - keep.x - high.x if right else keep.x, size.y - keep.y) if not corner.is_finite() else corner * size

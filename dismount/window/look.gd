@@ -95,6 +95,13 @@ static func plain(text: Variant, most := 200) -> String:
 	return out.strip_edges()
 
 
+## "M113 2" -> ["M113", "2"]. The number tells two of a kind apart, so it stays when a long name is cut short.
+static func name_and_number(text: String) -> PackedStringArray:
+	var at := text.rfind(" ")
+	var number := text.substr(at + 1)
+	return [text.left(at), number] if at > 0 and number.length() <= 3 and number.is_valid_int() else [text, ""]
+
+
 func label(text: Variant, size := 14, colour := INK, weight := 450, spacing := 0) -> Label:
 	var made := Label.new()
 	made.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

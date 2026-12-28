@@ -133,6 +133,13 @@ static func vehicles() -> Dictionary:
 		fleet.append({id = v[0], name = v[1], men = v[2], seats = v[3], chosen = v[4]})
 	all.fleet = all.truck.duplicate(true)
 	all.fleet.fleet = fleet
+	for i in [4, 5]:
+		fleet[i].together = true
+	# Only everybody at once, and not sure about that.
+	all.together = all.helicopter.duplicate(true)
+	all.together.merge({id = 14, fleet = fleet.map(func(v: Dictionary) -> Dictionary: return v.merged({chosen = v.id in [14, 11]}, true)), exits = {how = "together", why = "why.helicopter_everyone"}}, true)
+	all.unsure = all.pickup.duplicate(true)
+	all.unsure.merge({id = 13, exits = {how = "unknown"}}, true)
 	all.nothing = {id = 0, name = "", seats = [], fleet = fleet.map(func(v: Dictionary) -> Dictionary: return v.merged({chosen = false}, true))}
 	all.many = all.truck.duplicate(true)
 	all.many.name = "Armoured carrier 21"
@@ -241,6 +248,17 @@ func _take_all() -> void:
 	window.listed = true
 	window.show_vehicle(_all.fleet)
 	await _take("list")
+	window.show_vehicle(_all.together)
+	window._point(2)
+	await _take("why_drawing")
+	window._point(1, true)
+	await _take("why_row")
+	window._point(-1)
+	window._tell({flag = true})
+	await _take("why_flag")
+	window._tell({vehicle = 14})
+	await _take("why_vehicle")
+	window._tell({})
 	window.show_vehicle(_all.many)
 	window._fleet.show_it()
 	await _take("list_many")

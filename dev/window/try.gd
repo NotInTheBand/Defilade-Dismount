@@ -96,7 +96,10 @@ func _run() -> void:
 	click(middle(window._rows[4]._out))
 	ok(last() == {do = "stay", men = [4]}, "who is about to leave can be kept aboard")
 	window._point(12)
-	ok("stays" in window._info.text, "pointing at the driver says why he stays")
+	ok("stays" in window._tip_text.text and window._tip.visible and "Driver" in window._info.text, "pointing at the driver says why he stays")
+	window._point(0)
+	ok(not window._tip.visible, "whoever can get out needs no reason")
+	window._point(-1)
 
 	window.show_vehicle(all.carrier)
 	await wait()
@@ -153,6 +156,33 @@ func _run() -> void:
 	window.show_vehicle(all.pickup)
 	window.show_vehicle(empty_deck)
 	ok(window.layer == "top", "also when nobody sits there")
+
+	# Everybody or nobody
+	window.show_vehicle(all.together)
+	await wait()
+	ok(window._flag.visible and window._flag_text.text == "Everyone out only", "a flag says that nobody gets out alone")
+	ok(window._rows.values().all(func(r: Button) -> bool: return r._out.disabled and r._out_sign.kind == "no_out"), "every exit is there and crossed out")
+	var move := InputEventMouseMotion.new()
+	for at: Vector2 in [middle(window._rows[1]._out), window._drawing.global_position + window._drawing.spot_of(1), middle(window._rows[12]), middle(window._flag)]:
+		move.position = at
+		move.global_position = at
+		root.push_input(move, true)
+		await wait()
+		var tip: Rect2 = window._tip.get_global_rect()
+		ok(window._tip.visible and not tip.has_point(at) and Rect2(Vector2.ZERO, root.size).encloses(tip) and tip.encloses(window._tip_text.get_global_rect()), "the reason beside the mouse: " + window._tip_text.text)
+	move.position = Vector2(1500, 60)
+	move.global_position = move.position
+	root.push_input(move, true)
+	await wait()
+	ok(not window._tip.visible, "and it goes with the mouse")
+	click(middle(window._main))
+	ok(last() == {do = "everyone_out"}, "all together still get out")
+	window.show_vehicle(all.unsure)
+	await wait()
+	ok(window._flag.visible and not window._rows[0]._out.disabled, "where it isn't certain, single exits stay")
+	window.show_vehicle(all.pickup)
+	await wait()
+	ok(not window._flag.visible and not window._bar.visible, "no flag where each gets out alone")
 
 	# Several vehicles
 	window.show_vehicle(all.pickup)
@@ -282,10 +312,16 @@ func _run() -> void:
 			window._at = -1
 			window.show_vehicle(view)
 			if word.begins_with("why."):
+				window.has_keys = true
 				window._point(0)
+				window.has_keys = false
 			else:
 				window._info.text = window.look.say(word)
 			await wait()
+			window._tell({seat = 0, on_row = false})
+			await get_tree().process_frame
+			if word.begins_with("why.") and (not window._tip.visible or not window._tip.get_global_rect().encloses(window._tip_text.get_global_rect())):
+				ok(false, "the reason at the mouse, %d: %s" % [size, word])
 			if window._info.get_line_count() > window._info.max_lines_visible:
 				ok(false, "cut off at %d: %s" % [size, window._info.text])
 

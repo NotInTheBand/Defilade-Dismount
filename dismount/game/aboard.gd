@@ -3,7 +3,7 @@ extends RefCounted
 #
 #   setup(api, parts)           parts: {plain, orders, ...}. Without orders the view still comes, and nobody may get out
 #   read(v) -> Dictionary       the whole view (docs/building.md), or {} if there is nothing to show
-#   fleet(vehicles, chosen)     [{id, name, look, men, seats, chosen}] for those that carry riders, in the order given
+#   fleet(vehicles, chosen)     [{id, name, look, men, seats, chosen, together}] for those that carry riders, in the order given
 #   men(v, ids) -> Array        the soldiers behind the numbers in a view, only riders, and those we let out
 #   let_go()                    a battle is over, or the mod goes
 #
@@ -118,7 +118,7 @@ func read(v) -> Dictionary:
 		"everyone": _ask("why_not_all", [v], "why.no_orders"),
 		"everyone_says": "foot.ropes" if ropes else "foot.everyone",
 		"can_land": _ask("can_land", [v], false), "out": _outside(v),
-		"seats": seats, "soon": _reading.has(look),    # look again in the next frame: the picture is on its way
+		"seats": seats, "exits": _exits(v), "soon": _reading.has(look),    # look again in the next frame: the picture is on its way
 	}
 
 
@@ -131,7 +131,8 @@ func fleet(vehicles: Array, chosen: Array) -> Array:
 		var seats := int(v.bay.inside_capacity()) + int(v.bay.top_capacity())
 		if seats > 0:
 			out.append({"id": v.get_instance_id(), "name": _name_of(v), "look": _known[v.get_instance_id()]["look"],
-					"men": int(v.bay.aboard()), "seats": seats, "chosen": chosen.has(v)})
+					"men": int(v.bay.aboard()), "seats": seats, "chosen": chosen.has(v),
+					"together": _exits(v)["how"] == "together"})
 	return out
 
 
@@ -255,7 +256,9 @@ func _man(v, s) -> Dictionary:
 	elif float(s.hp) < FULL_HP * HURT:
 		state = "wounded"
 	var why := str(_ask("why_not", [v, s], "why.no_orders"))
-	return {"id": id, "name": _name_in(s.record), "job": _job(s), "state": state, "can_leave": why == "" and state != "leaving",
+	if why == "" and state == "leaving":       # by the game's own button, so the orders may not know of it
+		why = "why.leaving"
+	return {"id": id, "name": _name_in(s.record), "job": _job(s), "state": state, "can_leave": why == "",
 			"can_stay": state == "leaving" and _orders != null, "why": why}
 
 
@@ -263,6 +266,11 @@ func _man(v, s) -> Dictionary:
 func _outside(v) -> Array:
 	return _ask("back_in_who", [v], []).map(func(s):
 		return {"id": s.get_instance_id(), "name": _name_in(s.record), "job": _job(s), "state": "coming_back" if _ask("is_coming", [v, s], false) else "out"})
+
+
+# Whether they get out one by one here or only all at once: {how: "each", "together", "nobody" or "unknown", why}.
+func _exits(v) -> Dictionary:
+	return _ask("exits", [v], {"how": "unknown", "why": ""})
 
 
 # The part with the orders knows who may get out and who was already told to.

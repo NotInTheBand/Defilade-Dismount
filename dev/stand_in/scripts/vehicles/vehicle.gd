@@ -5,8 +5,8 @@ const Net := preload("res://scripts/core/net.gd")
 const Bay := preload("res://scripts/vehicles/troop_bay.gd")
 const Crew := preload("res://scripts/vehicles/vehicle_crew.gd")
 const Helicopter := preload("res://scripts/vehicles/helicopter.gd")
-enum Kind { TANK, APC, TRUCK, HIND }
-const HULL := {Kind.TANK: Vector3(3.6, 2.6, 7.0), Kind.APC: Vector3(2.8, 2.4, 5.2), Kind.TRUCK: Vector3(2.5, 2.8, 6.4), Kind.HIND: Vector3(6, 3, 17)}
+enum Kind { TANK, APC, TRUCK, HIND, CART }
+const HULL := {Kind.TANK: Vector3(3.6, 2.6, 7.0), Kind.APC: Vector3(2.8, 2.4, 5.2), Kind.TRUCK: Vector3(2.5, 2.8, 6.4), Kind.HIND: Vector3(6, 3, 17), Kind.CART: Vector3(1.4, 1.4, 2.8)}
 
 var kind := 0
 var variant := -1

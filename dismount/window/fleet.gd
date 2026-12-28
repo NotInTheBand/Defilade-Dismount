@@ -6,6 +6,8 @@ extends PanelContainer
 signal chosen(id: Variant)
 signal closed
 signal sorted(by_men: bool)
+## The mouse is on a vehicle, or on none any more (null).
+signal pointed(id: Variant)
 signal dragged(event: InputEvent)
 
 const PADDING := 12.0
@@ -93,6 +95,8 @@ func fill(new_fleet: Array, new_shown: Variant) -> void:
 			var made := Row.new()
 			made.set_up(look, signs)
 			made.pressed.connect(func() -> void: chosen.emit(made.vehicle.id))
+			made.mouse_entered.connect(func() -> void: pointed.emit(made.vehicle.id))
+			made.mouse_exited.connect(func() -> void: pointed.emit(null))
 			_list.add_child(made)
 			_rows[v.id] = made
 	for id in _rows.keys():
@@ -154,6 +158,10 @@ func step(by: int) -> void:
 	_scroll.ensure_control_visible(_rows[at])
 
 
+func rect_of(id: Variant) -> Rect2:
+	return _rows[id].get_global_rect() if _rows.has(id) else Rect2()
+
+
 ## How high it would like to be, with every vehicle in sight.
 func wish() -> float:
 	var rows: float = _rows.size() * (look.px(32) + 5.0) - 5.0
@@ -170,6 +178,7 @@ class Row extends Button:
 	var _count: Label
 	var _bar: Bar
 	var _sign: Control
+	var _flag: Control
 	var _was := []
 
 	func set_up(new_look: RefCounted, signs: GDScript) -> void:
@@ -201,6 +210,14 @@ class Row extends Button:
 		_number.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		words.add_child(_number)
 		words.resized.connect(_fit_name)
+		_flag = signs.Sign.new()
+		_flag.signs = signs
+		_flag.kind = "together"
+		_flag.colour = look.SOFT
+		_flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_flag.custom_minimum_size = Vector2.ONE * look.px(17)
+		_flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		all.add_child(_flag)
 		_bar = Bar.new()
 		_bar.look = look
 		_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -247,7 +264,9 @@ class Row extends Button:
 		_sign.kind = "selected" if v.chosen else "nothing"
 		_sign.colour = look.ACCENT
 		accessibility_name = "%s, %s" % [v.name, look.say("head.count", {men = v.men, seats = v.seats})]
-		tooltip_text = look.say("fleet.is_selected") if v.chosen else ""
+		_flag.visible = v.together
+		if v.together:
+			accessibility_name += ", " + look.say("exits.together")
 		for x in [["normal", 0.045], ["hover", 0.1], ["pressed", 0.14]]:
 			var b: StyleBoxFlat = look.box(Color(look.ACCENT, 0.16 + x[1] * 0.6) if is_shown else Color(1, 1, 1, x[1]), 0, 0)
 			if is_shown:

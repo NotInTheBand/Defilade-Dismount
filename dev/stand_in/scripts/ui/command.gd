@@ -2,6 +2,7 @@ extends Node3D
 # Made up. What the player has chosen, and the few orders the mod gives. Each order is noted in `told`, so tests can look.
 
 const Net := preload("res://scripts/core/net.gd")
+const Cover := preload("res://scripts/ai/hull_walk.gd")
 
 var game
 var team := 0
@@ -45,7 +46,7 @@ func unload_hull(v) -> bool:
 # Those of the chosen men who sit in `v` get out and stay behind it.
 func _cover_hull(v) -> bool:
 	var men := selected_men.map(func(brain): return brain.body).filter(func(man): return man.carrier == v)
-	if refuses or v.heli != null or men.is_empty():
+	if refuses or not Cover.can_cover(v) or men.is_empty():
 		return false
 	told.append(["cover", v, men])
 	for man in men:

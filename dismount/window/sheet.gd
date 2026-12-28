@@ -10,6 +10,8 @@ const WIDTH := 500.0
 const PADDING := 12.0
 const STATES := ["fine", "wounded", "dead", "leaving", "entering"]
 const PARTS := ["crew", "inside", "top"]
+## How men get out: one by one, only all of them, nobody, or this version of the game can't be asked.
+const EXITS := ["each", "together", "nobody", "unknown"]
 ## So many seats are shown at most. No vehicle has that many, but a mod may say so.
 const MOST := 64
 const MOST_VEHICLES := 200
@@ -51,11 +53,17 @@ var _note_text: Label
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _none: Label
-var _bar: HBoxContainer
+var _bar: HFlowContainer
 var _steps: HBoxContainer
 var _index: Label
 var _all_button: Button
 var _fleet: PanelContainer
+var _flag: PanelContainer         # "Everyone out only"
+var _flag_sign: Control
+var _flag_text: Label
+var _tip: PanelContainer
+var _tip_text: Label
+var _tip_on := {}                 # what it is about: {seat, on_row}, {vehicle} or {flag}
 var _is_over := false             # the list lies on the window
 var _in_list := false             # the keys are in the list of vehicles
 var _main: Button
@@ -102,6 +110,10 @@ func follow(wishes: Dictionary) -> void:
 		_fleet.queue_free()
 		remove_child(_fleet)
 		_fleet = null
+		_tip.queue_free()
+		remove_child(_tip)
+		_tip = null
+		_tip_on = {}
 	if not view.is_empty():
 		_refresh()
 
@@ -116,6 +128,7 @@ func close() -> void:
 	view = {}
 	picked.clear()
 	_at = -1
+	_tip_on = {}
 
 
 ## Whether a point of the screen is on the window, for whoever has to keep a click or the wheel from the game.
@@ -164,9 +177,17 @@ func _clean(v: Dictionary) -> Dictionary:
 	made.everyone = look.plain(look.say(str(v.get("everyone", ""))), 160)
 	made.everyone_says = str(v.get("everyone_says", ""))
 	made.can_land = bool(v.get("can_land", false))
+	var exits: Dictionary = v.exits if v.get("exits") is Dictionary else {}
+	made.exits = {how = str(exits.get("how", "each")), why = look.plain(look.say(str(exits.get("why", ""))), 200)}
+	if not made.exits.how in EXITS:
+		made.exits.how = "each"
+	if made.exits.why == "" and made.exits.how != "each":
+		made.exits.why = look.say("exits.%s_why" % made.exits.how)
+	var alone: bool = made.exits.how in ["each", "unknown"]
 	made.fleet = []
 	for f: Dictionary in v.get("fleet", []).slice(0, MOST_VEHICLES):
-		made.fleet.append({id = f.get("id"), name = look.plain(f.get("name", ""), 60), men = maxi(int(f.get("men", 0)), 0), seats = maxi(int(f.get("seats", 0)), 0), chosen = bool(f.get("chosen", false))})
+		made.fleet.append({id = f.get("id"), name = look.plain(f.get("name", ""), 60), men = maxi(int(f.get("men", 0)), 0), seats = maxi(int(f.get("seats", 0)), 0), chosen = bool(f.get("chosen", false)),
+			together = bool(f.get("together", false))})
 		# Only the list tells two of a kind apart.
 		if is_same(f.get("id"), made.id):
 			made.name = made.fleet.back().name
@@ -187,8 +208,10 @@ func _clean(v: Dictionary) -> Dictionary:
 			if not state in STATES:
 				state = "fine"
 			one.man = {id = m.get("id"), name = look.plain(m.get("name", ""), 40), job = str(m.get("job", "rifleman")), state = state,
-				can_leave = bool(m.get("can_leave", false)) and state in ["fine", "wounded"],
+				can_leave = alone and bool(m.get("can_leave", false)) and state in ["fine", "wounded"],
 				can_stay = bool(m.get("can_stay", false)) and state == "leaving", why = look.plain(look.say(str(m.get("why", ""))), 160)}
+			if one.man.why == "" and not one.man.can_leave:
+				one.man.why = look.say("why.climbing" if state == "entering" else "why.dead" if state == "dead" else "why.leaving" if state == "leaving" else "why.not_now") if alone else made.exits.why
 			if one.man.name == "":
 				one.man.name = look.say("job." + one.man.job)
 		made.seats.append(one)
@@ -265,7 +288,7 @@ func _build() -> void:
 	_drawing.look = look
 	_drawing.signs = signs
 	_drawing.pressed.connect(_pick)
-	_drawing.pointed.connect(_point)
+	_drawing.pointed.connect(func(seat: int) -> void: _point(seat))
 	all.add_child(_drawing)
 	# With large text a sentence needs two lines. Both are kept free, so that nothing jumps while the mouse moves.
 	var lines := 1 if look.big <= 1.0 else 2
@@ -284,6 +307,7 @@ func _build() -> void:
 	all.add_child(_note)
 	# How high a text that wraps is, it only knows once it has its width.
 	_note.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
+	_bar.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	all.add_child(_scroll)
@@ -327,6 +351,7 @@ func _build() -> void:
 	for b: Button in [_clear, _land, _main]:
 		b.custom_minimum_size.y = look.px(38)
 	_build_fleet()
+	_build_tip()
 
 
 func _build_head() -> Control:
@@ -382,8 +407,11 @@ func _small(kind: String, press: Callable) -> Button:
 
 
 ## Which of the selected vehicles this is, with the way to the others, and the way to all of them.
-func _build_bar() -> HBoxContainer:
-	var bar: HBoxContainer = look.row(look.px(6))
+func _build_bar() -> HFlowContainer:
+	var bar := HFlowContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override("h_separation", look.px(8))
+	bar.add_theme_constant_override("v_separation", look.px(6))
 	_steps = look.row(look.px(6))
 	bar.add_child(_steps)
 	for by: int in [-1, 1]:
@@ -395,16 +423,53 @@ func _build_bar() -> HBoxContainer:
 	_index.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_steps.add_child(_index)
 	_steps.move_child(_index, 1)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(gap)
+	bar.add_child(_build_flag())
 	_all_button = look.button("", false, 13)
 	_wide_as_its_words(_all_button)
 	_all_button.custom_minimum_size.y = look.px(28)
+	_all_button.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	_all_button.pressed.connect(func() -> void: _open_list(not listed))
 	bar.add_child(_all_button)
 	return bar
+
+
+## Says that nobody gets out alone here. It can't be pressed, so it has no fill, and the mouse on it brings the reason.
+func _build_flag() -> Control:
+	_flag = PanelContainer.new()
+	_flag.mouse_filter = Control.MOUSE_FILTER_STOP
+	_flag.custom_minimum_size.y = look.px(28)
+	var back: StyleBoxFlat = look.box(Color.TRANSPARENT, 8, 3)
+	back.set_border_width_all(1)
+	back.border_color = look.SOFT
+	_flag.add_theme_stylebox_override("panel", back)
+	var line: HBoxContainer = look.row(look.px(6))
+	_flag_sign = signs.Sign.new()
+	_flag_sign.signs = signs
+	_flag_sign.colour = look.INK
+	_flag_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flag_sign.custom_minimum_size = Vector2.ONE * look.px(16)
+	line.add_child(_flag_sign)
+	_flag_text = look.label("", 13, look.INK, 560)
+	_flag_text.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	line.add_child(_flag_text)
+	_flag.add_child(line)
+	_flag.mouse_entered.connect(func() -> void: _tell({flag = true}))
+	_flag.mouse_exited.connect(func() -> void: _tell({}))
+	return _flag
+
+
+func _build_tip() -> void:
+	_tip = PanelContainer.new()
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	var back: StyleBoxFlat = look.box(Color(look.GLASS, 1.0).lightened(0.07), 10, 6)
+	back.set_border_width_all(1)
+	back.border_color = look.SOFT
+	_tip.add_theme_stylebox_override("panel", back)
+	_tip_text = look.label("", 13, look.INK, 480)
+	_tip_text.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_tip.add_child(_tip_text)
+	add_child(_tip)
 
 
 func _build_fleet() -> void:
@@ -412,6 +477,7 @@ func _build_fleet() -> void:
 	_fleet.set_up(look, signs)
 	_fleet.by_men = by_men
 	_fleet.chosen.connect(_go_to)
+	_fleet.pointed.connect(func(id: Variant) -> void: _tell({vehicle = id} if id != null else {}))
 	_fleet.dragged.connect(func(e: InputEvent) -> void:
 		if _is_alone():
 			_drag(e))
@@ -435,6 +501,7 @@ func _refresh() -> void:
 	_pane.visible = not _is_alone()
 	if _is_alone():
 		_fit()
+		_show_tip()
 		return
 	var here := _of(layer)
 	var men := _men(layer)
@@ -479,6 +546,7 @@ func _refresh() -> void:
 	_main.visible = view.riders[1] > 0 or some
 	_foot.visible = _main.visible
 	_fit()
+	_show_tip()
 
 
 func _shape() -> Dictionary:
@@ -487,7 +555,13 @@ func _shape() -> Dictionary:
 
 func _show_fleet() -> void:
 	var selected := _selected()
-	_bar.visible = view.fleet.size() > 1
+	var how: String = view.exits.how
+	_flag.visible = how != "each" and view.riders[1] > 0
+	if _flag.visible:
+		_flag_sign.kind = {together = "together", nobody = "stays", unknown = "unsure"}[how]
+		_flag_text.text = look.say("exits." + how)
+	_bar.visible = view.fleet.size() > 1 or _flag.visible
+	_all_button.visible = view.fleet.size() > 1
 	_steps.visible = selected.size() > 1
 	var n := _place_among(selected)
 	_index.text = look.say("fleet.index", {at = n + 1, count = selected.size()}) if n >= 0 else look.say("fleet.selected", {count = selected.size()})
@@ -495,7 +569,7 @@ func _show_fleet() -> void:
 	if has_keys:
 		_index.text += "  [V]"
 		_all_button.text += "  [L]"
-	_fleet.visible = _is_alone() or (listed and _bar.visible)
+	_fleet.visible = _is_alone() or (listed and view.fleet.size() > 1)
 	if not _fleet.visible:
 		_in_list = false
 	_fleet.at = _fleet.at if _in_list else null
@@ -592,7 +666,7 @@ func _fill_rows(men: Array) -> void:
 			made.stay.connect(func() -> void:
 				if i < view.seats.size() and view.seats[i].man != null:
 					said.emit({do = "stay", men = [view.seats[i].man.id]}))
-			made.pointed.connect(func(yes: bool) -> void: _point(i if yes else -1))
+			made.pointed.connect(func(yes: bool) -> void: _point(i if yes else -1, true))
 			_grid.add_child(made)
 			_rows[i] = made
 		if _rows[i].get_index() != n:
@@ -611,7 +685,7 @@ func _say_info() -> void:
 			var text: String = look.say("info.man", {name = s.man.name, job = look.say("job." + s.man.job), place = s.place})
 			if s.man.state != "fine":
 				text += "  ·  " + look.say("state." + s.man.state)
-			if s.man.why != "" and not s.man.can_leave:
+			if has_keys and s.man.why != "" and not s.man.can_leave:
 				text = s.man.name + "  ·  " + s.man.why
 			_info.text = text
 			tone = look.INK
@@ -636,6 +710,7 @@ func _fit() -> void:
 	var rows := ceili(maxi(_rows.size(), 1) / float(_grid.columns))
 	var list: float = rows * (look.px(32) + 5.0) - 5.0
 	# What has to be there in any case: head, line, note and foot.
+	_info.visible = true
 	var rest: float = PADDING * 2.0 + look.px(8) * 3.0
 	for w: Control in [_head, _bar, _info, _note, _outside, _foot]:
 		if w.visible:
@@ -647,7 +722,13 @@ func _fit() -> void:
 		list = (0.0 if _rows.is_empty() else list + 4.0) + _none.get_combined_minimum_size().y
 	if picture + list > left:
 		# First the list scrolls, down to three rows, then the picture gets smaller.
-		var least := minf(list, 3.0 * (look.px(32) + 5.0) - 5.0)
+		var row_high: float = look.px(32) + 5.0
+		var least := minf(list, 3.0 * row_high - 5.0)
+		# On a small screen with large text the line about a man goes, because the reason stands beside the mouse as well.
+		if left - least < 90.0:
+			_info.visible = false
+			left += _info.get_combined_minimum_size().y + look.px(8)
+			least = minf(list, clampf(left - 90.0, 2.0 * row_high - 5.0, least))
 		list = maxf(least, left - picture)
 		picture = clampf(left - list, 90.0, picture)
 	_drawing.custom_minimum_size = Vector2(inner, picture)
@@ -707,11 +788,69 @@ func _drag(event: InputEvent) -> void:
 
 # --- What the player does ----------------------------------------------------------------------------------
 
-func _point(seat: int) -> void:
+func _point(seat: int, on_row := false) -> void:
+	_tell({seat = seat, on_row = on_row} if seat >= 0 else {})
 	if seat == _at or (seat < 0 and has_keys):
 		return
 	_at = seat
 	_mark()
+
+
+## The reason beside the mouse. It comes at once and goes with the mouse.
+func _tell(what: Dictionary) -> void:
+	_tip_on = what
+	_show_tip()
+
+
+## Rows find their places after a change, and lists scroll under the mouse. So the reason follows what it is about.
+func _process(_delta: float) -> void:
+	if _tip != null and _tip.visible:
+		_show_tip()
+
+
+func _show_tip() -> void:
+	if _tip == null:
+		return
+	var text := ""
+	var on := Rect2()
+	if view.is_empty():
+		_tip_on = {}
+	if _tip_on.has("flag") and _flag.is_visible_in_tree():
+		text = view.exits.why
+		on = _flag.get_global_rect()
+	elif _tip_on.has("vehicle") and _fleet.visible:
+		for v in view.fleet:
+			if is_same(v.id, _tip_on.vehicle):
+				var lines: Array = ([look.say("exits.together")] if v.together else []) + ([look.say("fleet.is_selected")] if v.chosen else [])
+				text = "\n".join(lines)
+		on = _fleet.rect_of(_tip_on.vehicle)
+	elif _tip_on.has("seat") and _pane.visible and _tip_on.seat < view.seats.size():
+		var seat: Dictionary = view.seats[_tip_on.seat]
+		text = seat.why if seat.man == null else "" if seat.man.can_leave or seat.man.can_stay else seat.man.why
+		if _tip_on.on_row and _rows.has(_tip_on.seat) and _scroll.get_global_rect().intersects(_rows[_tip_on.seat].get_global_rect()):
+			on = _rows[_tip_on.seat].get_global_rect()
+		else:
+			on = Rect2(_drawing.global_position + _drawing.spot_of(_tip_on.seat), Vector2.ZERO).grow(_drawing._side * 0.5)
+	_tip.visible = text != ""
+	if text == "":
+		return
+	_tip_text.text = text
+	# One line, unless that is too long for the screen or for the eye.
+	_tip_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_tip_text.custom_minimum_size = Vector2.ZERO
+	var widest := minf(look.px(360), size.x - 40.0)
+	if _tip_text.get_minimum_size().x > widest:
+		_tip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tip_text.custom_minimum_size.x = widest
+		_tip_text.size.x = widest
+		_tip_text.custom_minimum_size.y = _tip_text.get_line_count() * (_tip_text.get_line_height() + 3.0)
+	var high := _tip.get_combined_minimum_size()
+	_tip.size = high
+	# Above what it is about, at the end where the exits are. Below, where there is no room.
+	var to := Vector2(on.end.x - high.x if _tip_on.has("seat") and _tip_on.on_row else on.get_center().x - high.x * 0.5, on.position.y - high.y - 5.0)
+	if to.y < 4.0:
+		to.y = on.end.y + 5.0
+	_tip.position = to.clamp(Vector2(4, 4), (size - high - Vector2(4, 4)).max(Vector2(4, 4))).round()
 
 
 ## Only what depends on where the mouse or the keys are, so that moving the mouse builds nothing.
@@ -723,6 +862,8 @@ func _mark() -> void:
 		var man: Dictionary = view.seats[i].man
 		_rows[i].fill(view.seats[i], picked.has(man.id), i == _at, has_keys and not _in_list)
 	_say_info()
+	if has_keys and not _in_list:
+		_tell({seat = _at, on_row = true} if _at >= 0 and not _info.visible else {})
 	if has_keys and _rows.has(_at):
 		_scroll.ensure_control_visible(_rows[_at])
 

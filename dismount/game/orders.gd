@@ -581,7 +581,8 @@ func _as_if_chosen(command, brains: Array, what: Callable) -> bool:
 
 
 func _note_leaving(v, men: Array, hold: bool) -> void:
-	var limit := 15.0 + 0.8 * men.size()
+	# By the clock. A battle worked out elsewhere can run at half speed or less, and we don't see that here.
+	var limit := 40.0 + 1.5 * men.size() if _is_shown(v) else 15.0 + 0.8 * men.size()
 	if v.heli != null and v.heli.airborne():
 		limit = 120.0 # He flies there first.
 	for man in men:

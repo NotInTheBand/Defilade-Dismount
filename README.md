@@ -8,7 +8,7 @@
 
 Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the arrow beside a man to get him out, pick several and get those out, or let everybody out with one button.
 
-![The window for a Black Hawk: nine men at their seats, two of them picked](docs/pictures/window.jpg)
+![The window for a Black Hawk: nine men in the cabin, two of them picked](docs/pictures/window.jpg)
 
 *The mod's own window with made-up men, not a picture from the game.*
 
@@ -19,8 +19,11 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
 - **Changed your mind?** Men who got out through the window can be called back in.
 - **Men on the roof, too.** Riders on top of a tank or carrier are shown at the places where they sit.
+- **All your vehicles in one list.** It shows how full each one is, such as 3/4 or 12/12, from A to Z or with the most men first. Choose one there and it is selected in the game. With several vehicles selected, arrows go from one to the next.
 - **Made to be read.** Large text, stronger contrast, less motion, and no information that only a colour tells.
 - **Out of the way.** The key End opens and closes it. Under F9 you decide when it opens by itself (when men are aboard, for every vehicle, or never) and on which side of the screen.
+
+![An M113 in the window, and beside it the list of vehicles with how full each one is](docs/pictures/list.jpg)
 
 It shows only your own vehicles, never an enemy's or an ally's. It never changes the game's own files.
 
@@ -36,12 +39,14 @@ It shows only your own vehicles, never an enemy's or an ally's. It never changes
 
 | Key | What it does |
 |---|---|
-| End | Opens and closes the window |
+| End | Opens and closes the window. With nothing selected, it opens the list of your vehicles |
 | Shift+End | Gives the keys to the window |
 | Tab, arrows | The next man |
 | Space | Picks him |
 | Enter | Gets out who is picked, or the man you are at |
 | Shift+Enter | Everyone out |
+| V, Shift+V | The next selected vehicle, or the one before |
+| L | The list of your vehicles |
 | Esc | Gives the keys back to the game |
 
 ## Online

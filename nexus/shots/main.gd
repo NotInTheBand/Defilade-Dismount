@@ -5,6 +5,8 @@ extends Node
 
 const NAMES := ["Peeters", "Walsh", "Vargas", "Kovac", "Martin", "Nolan", "Visser", "De Vries", "Okafor", "Lindqvist", "Ito", "Bauer", "Novak", "Silva", "Rossi", "Dunn", "Weber", "Haas"]
 
+const CREW := ["Brandt", "Keller", "Marsh", "Doyle"]
+
 var mod := ProjectSettings.globalize_path("res://").path_join("../../dismount")
 var to := ""
 var only := ""
@@ -21,7 +23,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(to)
 	words = JSON.parse_string(FileAccess.get_file_as_string(mod.path_join("text/en.json")))
 	var parts := {}
-	for file in ["look", "signs", "drawing", "seat_row", "sheet"]:
+	for file in ["look", "signs", "drawing", "seat_row", "fleet", "sheet"]:
 		var script := GDScript.new()
 		script.source_code = FileAccess.get_file_as_string(mod.path_join("window/%s.gd" % file))
 		if script.source_code == "" or script.reload() != OK:
@@ -50,6 +52,9 @@ func take(shot: Dictionary) -> void:
 		print("no drawing yet: ", shot.look)
 		return
 	var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(mod.path_join("looks.json")))[shot.look]
+	var flies: bool = shot.look in ["blackhawk", "hind", "apache", "ka52"]
+	about.seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id.naturalnocasecmp_to(b.id) < 0)
 	var seats := []
 	var jobs: Array = shot.get("jobs", [])
 	var next := 0
@@ -58,12 +63,16 @@ func take(shot: Dictionary) -> void:
 	for seat: Dictionary in about.seats:
 		var id := str(seat.id)
 		var part := "crew" if id in ["driver", "gunner"] else id.get_slice("_", 0)
-		var made := {part = part, at = Vector2(seat.uv[0], seat.uv[1]), man = null,
-			place = shot.get(id, id.capitalize()) if part == "crew" else ("Roof %s" if part == "top" else "Seat %s") % id.get_slice("_", 1)}
+		var made := {part = part, at = Vector2(seat.uv[0], seat.uv[1]), man = null, n = 0}
 		if part == "crew":
-			made.man = {id = 100 + seats.size(), name = made.place, job = shot.get("crew_job", id), state = "fine", can_leave = false, why = "The crew stays with the vehicle"}
+			var job := "pilot" if flies and id == "driver" else id
+			made.place = "place." + job
+			made.man = {id = 100 + seats.size(), name = CREW[(int(shot.get("first", 0)) + int(id == "gunner")) % CREW.size()], job = job, state = "fine", can_leave = false, why = "why.crew"}
 		else:
 			riders += 1
+			made.n = int(id.get_slice("_", 1))
+			var word = look.get(part, part)
+			made.place = "place." + (str(word) if word is String else part)
 			var job := str(jobs[next]) if next < jobs.size() else ""
 			next += 1
 			if job != "":
@@ -74,10 +83,14 @@ func take(shot: Dictionary) -> void:
 				made.man = {id = next, name = NAMES[(next + int(shot.get("first", 0))) % NAMES.size()], job = job, state = state, can_leave = not shot.get("flying", false), can_stay = state == "leaving", why = ""}
 				aboard += 1
 		seats.append(made)
-	var view := {id = hash(shot.name), name = shot.title, picture = drawing(shot.look), picture_top = drawing(shot.look + "_top"),
-		riders = [aboard, riders], seats = seats, note = shot.get("note", ""), everyone_says = shot.get("everyone_says", ""), can_land = shot.get("flying", false)}
+	var fleet := []
+	for v: Array in shot.get("fleet", []):
+		fleet.append({id = hash(shot.name) if v[0] == look.name else hash(v[0]), name = v[0], men = aboard if v[0] == look.name else int(v[1]), seats = riders if v[0] == look.name else int(v[2]), chosen = v[3]})
+	var view := {id = hash(shot.name), name = look.name, picture = drawing(shot.look), picture_top = drawing(shot.look + "_top"), fleet = fleet,
+		riders = [aboard, riders], seats = seats, note = "", everyone_says = "foot.ropes" if shot.get("flying", false) else "", can_land = shot.get("flying", false)}
 	window.close()
 	window.follow({calm = true, text_size = shot.get("text", 100), contrast = shot.get("contrast", false)})
+	window.listed = not fleet.is_empty()
 	window.short = shot.get("short", false)
 	window.show_vehicle(view)
 	if shot.get("layer", "") != "":

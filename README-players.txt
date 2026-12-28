@@ -19,11 +19,14 @@ Using it
 - The arrow beside a man gets him out. Click several men to pick them, then "Get 3 out". The button at the
   bottom lets everybody out.
 - Men who got out through the window can be called "Back in".
+- "All vehicles" opens a list with how full each one is. Choose one there and it is selected in the game.
+  With several vehicles selected, the arrows go from one to the next. End with nothing selected opens the list.
 - Driver and gunner have a lock. They stay with the vehicle, because the game has no order that lets them out.
 - From a helicopter in the air, everybody ropes down together.
   The window can also tell it to land.
 - A single man gets out behind the vehicle and stays there until you send him on.
-- Without a mouse: Shift+End, then Tab, Space, Enter (out), Shift+Enter (everyone out) and Esc.
+- Without a mouse: Shift+End, then Tab, Space, Enter (out), Shift+Enter (everyone out),
+  V (next vehicle), L (list of vehicles) and Esc.
 - Places inside the vehicle are ours: the game knows who is aboard, but not who sits on which seat.
 - It shows only your own vehicles. Nobody else in a match needs the mod.
 

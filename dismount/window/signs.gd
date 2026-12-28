@@ -115,6 +115,22 @@ static func draw(on: CanvasItem, kind: String, r: Rect2, colour: Color) -> void:
 			line.call([Vector2(0.44, 0.12), Vector2(0.1, 0.12), Vector2(0.1, 0.88), Vector2(0.44, 0.88)])
 			line.call([Vector2(0.34, 0.5), Vector2(0.92, 0.5)])
 			line.call([Vector2(0.7, 0.28), Vector2(0.93, 0.5), Vector2(0.7, 0.72)])
+		"no_out":
+			line.call([Vector2(0.36, 0.12), Vector2(0.1, 0.12), Vector2(0.1, 0.62)])
+			line.call([Vector2(0.62, 0.5), Vector2(0.92, 0.5)])
+			line.call([Vector2(0.72, 0.28), Vector2(0.93, 0.5), Vector2(0.72, 0.72)])
+			line.call([Vector2(0.12, 0.94), Vector2(0.8, 0.06)], 1.3)
+		"together":
+			# Two men, one arrow.
+			for x: float in [0.17, 0.45]:
+				disc.call(x, 0.3, 0.12)
+				fill.call([Vector2(x - 0.15, 0.82), Vector2(x - 0.11, 0.5), Vector2(x + 0.11, 0.5), Vector2(x + 0.15, 0.82)])
+			line.call([Vector2(0.66, 0.5), Vector2(0.96, 0.5)])
+			line.call([Vector2(0.8, 0.3), Vector2(0.97, 0.5), Vector2(0.8, 0.7)])
+		"unsure":
+			on.draw_arc(p.call(0.5, 0.32), 0.2 * s, -PI, PI * 0.5, 16, colour, w * 1.4, true)
+			line.call([Vector2(0.5, 0.5), Vector2(0.5, 0.66)], 1.4)
+			disc.call(0.5, 0.86, 0.09)
 		"in":
 			line.call([Vector2(0.56, 0.12), Vector2(0.9, 0.12), Vector2(0.9, 0.88), Vector2(0.56, 0.88)])
 			line.call([Vector2(0.06, 0.5), Vector2(0.64, 0.5)])

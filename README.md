@@ -14,7 +14,7 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 
 ## What it does
 
-- **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. Vehicles whose own drawing isn't finished, or that another mod adds, get a plain one with the same seats.
+- **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. There are 34. A vehicle that another mod adds gets a plain drawing with its seats.
 - **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
 - **You see beforehand who can get out.** The window asks the running game each time, also for whether a vehicle lets out single men or only everybody.
@@ -22,11 +22,11 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 - **Men on the roof, too.** Riders on top of a tank or carrier are shown at the places where they sit.
 - **All your vehicles in one list.** It shows how full each one is, such as 3/4 or 12/12, from A to Z or with the most men first. Choose one there and it is selected in the game. With several vehicles selected, arrows go from one to the next.
 - **Made to be read.** Large text, stronger contrast, less motion, and no information that only a colour tells.
-- **Out of the way.** The key End opens and closes it. Under F9 you decide when it opens by itself (when men are aboard, for every vehicle, or never) and on which side of the screen.
+- **Out of the way.** The key End opens and closes it. Under F9 you decide when it opens by itself (when men are aboard, for every vehicle, or never) and on which side of the screen. You can also drag it anywhere by its name.
 
 ![An M113 in the window, and beside it the list of vehicles with how full each one is](docs/pictures/list.jpg)
 
-![33 vehicles, each drawn from the side with its roof off](docs/pictures/vehicles.jpg)
+![34 vehicles, each drawn from the side with its roof off](docs/pictures/vehicles.jpg)
 
 It shows only your own vehicles, never an enemy's or an ally's. It never changes the game's own files.
 

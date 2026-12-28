@@ -222,7 +222,7 @@ func _said(message: Dictionary) -> void:
 		return
 	# The battle went on since the player saw the window: a vehicle may be lost or no longer chosen.
 	var game = api.get_game()
-	if game == null or not is_instance_valid(game):
+	if game == null or not is_instance_valid(game) or not api.is_in_match():
 		return
 	var some := chosen(game)
 	var orders = parts.get("orders") if not off.has("orders") else null

@@ -177,6 +177,11 @@ func _what_goes() -> void:
 	command.spectating = false
 	command.choose(truck)
 	await wait(0.3)
+	game.fighting = false
+	mod._said({"do": "everyone_out"})
+	ok("once the battle is over no order goes out", game.command.told.all(func(it): return it != ["everyone", truck]))
+	game.fighting = true
+	await wait(0.3)
 	command.free()
 	mod._asked = true
 	mod._look(game, mod.chosen(game))

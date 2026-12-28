@@ -48,8 +48,7 @@ func ok(what: String, good: bool) -> void:
 
 
 func _begin() -> void:
-	game = Game.new()
-	add_child(game)
+	game = _new_game()
 	_mod_on()
 	for i in 4:
 		_do_arrive()
@@ -62,6 +61,12 @@ func _end() -> void:
 	if is_instance_valid(game):
 		game.free()
 	_late.clear()
+
+
+func _new_game():
+	var made = Game.new()
+	add_child(made)
+	return made
 
 
 func _mod_on() -> void:
@@ -268,8 +273,7 @@ func _do_battle() -> void:
 		if is_instance_valid(game):
 			game.free()
 		Net.guest = dice.randf() < 0.5
-		game = Game.new()
-		add_child(game)
+		game = _new_game()
 		for i in 3:
 			_do_arrive()
 	api.game = game if is_instance_valid(game) else null
@@ -334,8 +338,7 @@ func _still_works(number: int) -> void:
 	if is_instance_valid(game):
 		game.free()
 	Net.guest = false
-	game = Game.new()
-	add_child(game)
+	game = _new_game()
 	if not is_instance_valid(mod):
 		_mod_on()
 	api.game = game

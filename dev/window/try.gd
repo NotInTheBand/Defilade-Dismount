@@ -145,6 +145,9 @@ func _run() -> void:
 	click(Vector2(1500, 100))
 	ok(not window.has_keys, "so does a click beside the window")
 
+	window.show_vehicle(all.drone)
+	await wait()
+	ok(window._count.text == "Unmanned" and not window._info.visible and not window._note.visible and not window._none.is_visible_in_tree() and not window._main.visible, "a vehicle without seats says so once")
 	window.show_vehicle(all.deck)
 	await wait()
 	ok(window.layer == "top" and window._rows.size() == 4 and window._tabs.get_child(0).text == "Crew", "riders only on top: the window begins there, below is only the crew")

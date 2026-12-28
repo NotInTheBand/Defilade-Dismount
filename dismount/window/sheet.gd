@@ -248,11 +248,6 @@ func _riders(which: String, only_men: bool, v := view) -> int:
 	return _of(which, v).filter(func(s: Array) -> bool: return s[1].part != "crew" and (s[1].man != null or not only_men)).size()
 
 
-## Everybody who can get out, on both layers.
-func _able() -> Array:
-	return view.seats.filter(func(s: Dictionary) -> bool: return s.man != null and s.man.can_leave).map(func(s: Dictionary) -> Variant: return s.man.id)
-
-
 ## The vehicles that are selected in the game, in its order.
 func _selected() -> Array:
 	return view.fleet.filter(func(v: Dictionary) -> bool: return v.chosen)
@@ -698,7 +693,7 @@ func _say_info() -> void:
 	elif has_keys:
 		_info.text = look.say("info.keys")
 	else:
-		_info.text = look.say("info.how") if not _able().is_empty() else view.everyone if view.everyone != "" and view.riders[0] > 0 else look.say("info.nobody")
+		_info.text = look.say("info.how") if _of(layer).any(func(s: Array) -> bool: return s[1].man != null and s[1].man.can_leave) else view.everyone if view.everyone != "" and view.riders[0] > 0 else look.say("info.nobody")
 	_info.add_theme_color_override("font_color", tone)
 
 

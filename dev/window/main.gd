@@ -3,6 +3,7 @@ extends Node
 ##   godot --path dev/window                            to try it by hand (1 to 9: another vehicle, F2: the keys)
 ##   godot --path dev/window -- --pictures=<folder>      one picture of every vehicle and state
 ##   godot --path dev/window -- --plain ...              every vehicle in its plain drawing, with made-up sizes and seats
+##   --other                                            the other layer of each: on top instead of inside, or the crew
 ##   more: --text=150 --contrast --calm --only=<name>
 
 const MOD := "../../dismount/"
@@ -15,6 +16,7 @@ var pictures := ""
 var only := ""
 var art := MOD + "vehicles"
 var in_plain := false
+var other := false
 var _all := {}
 
 
@@ -24,6 +26,7 @@ func _ready() -> void:
 		elif a == "--contrast": wishes.contrast = true
 		elif a == "--calm": wishes.calm = true
 		elif a == "--plain": in_plain = true
+		elif a == "--other": other = true
 		elif a.begins_with("--pictures="): pictures = a.trim_prefix("--pictures=")
 		elif a == "--try":
 			add_child(load("res://try.gd").new())
@@ -45,7 +48,7 @@ func _ready() -> void:
 		print(m)
 		if m.do == "close": window.close())
 	_all = vehicles()
-	_all.merge(plain() if in_plain else drawn(art))
+	_all.merge(plain() if in_plain else drawn(art), true)
 	if pictures != "":
 		await _take_all()
 		get_tree().quit()
@@ -229,6 +232,8 @@ func _take_all() -> void:
 			continue
 		window.close()
 		window.show_vehicle(_all[name])
+		if other:
+			window.turn_to("top" if window.layer == "inside" else "inside")
 		await _take(name)
 	window.show_vehicle(_all.truck)
 	for i in [0, 1, 7]:

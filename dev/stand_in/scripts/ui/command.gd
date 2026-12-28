@@ -39,7 +39,7 @@ func unload_hull(v) -> bool:
 	if refuses or int(v.team) != team or v.bay == null or v.bay.aboard() <= 0:
 		return false
 	told.append(["everyone", v])
-	for man in v.riders():
+	for man in v.bay.seated + v.bay.above:
 		v.lets_out(man)
 	return true
 

@@ -18,7 +18,8 @@ const NEEDS := {
 	"res://scripts/vehicles/troop_bay.gd": ["aboard/0", "inside_capacity/0", "top_capacity/0"],
 	"res://scripts/vehicles/helicopter.gd": ["airborne/0", "State"],
 	"res://scripts/vehicles/vehicle_crew.gd": ["men"],
-	"res://scripts/units/soldier.gd": ["carrier", "dead", "downed", "surrendered", "team", "brain"],
+	"res://scripts/units/soldier.gd": ["carrier", "dead", "downed", "surrendered", "team", "brain", "record", "on_hull"],
+	"res://scripts/ui/hull_readout.gd": ["crew_of/1"],
 }
 # Without one of these only that order is off.
 const FOR := {
@@ -44,6 +45,7 @@ const FOR := {
 }
 
 const COVER := "res://scripts/ai/hull_walk.gd" # Knows behind which vehicles men can take cover.
+const READOUT := "res://scripts/ui/hull_readout.gd"
 const HIS := &"his_ms" # Changes when the player gives a man an order, and then we leave him alone.
 const LEFT := &"his_out" # Changes when the player sends everybody out with the game's own button.
 const SETTLE := 0.8 # Seconds from a man's first step on the ground until he is told to stay there.
@@ -632,8 +634,17 @@ func _is_aboard(v, man) -> bool:
 	return is_instance_valid(man.carrier) and is_same(man.carrier, v)
 
 
+# The crew runs the vehicle, so none of our orders is ever for one of them. A window that only shows the battle isn't told
+# who took over a seat of the crew. There the vehicle's own card names them.
 func _is_crew(v, man) -> bool:
-	return v.crew != null and v.crew.men.has(man)
+	if is_instance_valid(v.crew) and v.crew.men.has(man):
+		return true
+	if not _is_shown(v) or man.on_hull or man.record == null or int(man.record.id) == 0:
+		return false
+	for record in load(READOUT).crew_of(v):
+		if record != null and int(record.id) == int(man.record.id):
+			return true
+	return false
 
 
 func _is_shown(v) -> bool:

@@ -69,6 +69,7 @@ func _initialize() -> void:
 		newer_order()
 		slow_to_listen()
 		everybody()
+		crew_stays()
 		who_may_not()
 		refused()
 		back_in()
@@ -164,6 +165,28 @@ func everybody() -> void:
 	ok("one man alone is still one man", game.command.told[0][0] == "cover")
 
 
+# "Everyone out" is for the riders. Whoever drives, flies or mans the gun never gets out.
+func crew_stays() -> void:
+	for kind in ["APC", "TANK", "TRUCK", "HIND"]:
+		for wounded in [false, true]:
+			var v = begin(kind, 0 if kind == "TANK" else 4, 4 if kind == "TANK" else 0)
+			var crew := [game.soldier(), game.soldier()]
+			for role in 2:
+				v.mans(role, crew[role])
+			crew[1].downed = wounded
+			var men: Array = v.bay.seated + v.bay.above
+			var at_work := func(): return v.crew.known == crew and crew.all(func(man): return is_same(man.carrier, v)) \
+					and v.crew.alive == [true, true]
+			var name: String = "%s%s: " % [kind, ", gunner wounded" if wounded else ""]
+			ok(name + "nobody can click the crew out", crew.all(func(man): return orders.out(v, [man]) != "") and at_work.call())
+			ok(name + "everyone out", orders.everyone(v) == "" and not crew.any(func(man): return orders.is_leaving(v, man)))
+			pass_time(65.0)
+			ok(name + "all riders are out, the crew is at its place", men.size() == 4 and at_work.call()
+					and men.all(func(man): return man.carrier == null))
+			ok(name + "no word that somebody is still aboard: %s" % [heard], heard.is_empty())
+			ok(name + "with only the crew aboard nobody goes", orders.everyone(v) == "why.nobody" and at_work.call())
+
+
 func who_may_not() -> void:
 	var v = begin("APC", 7)
 	var men: Array = v.riders()
@@ -171,10 +194,10 @@ func who_may_not() -> void:
 	men[1].surrendered = true
 	men[2].team = 1
 	men[3].dead = true
-	v.crew.known[0] = men[4]
+	v.mans(0, men[4])
 	var why := men.map(func(man): return orders.why_not(v, man))
 	ok("%s" % [why], why == ["why.wounded", "why.prisoner", "why.prisoner", "why.man_gone",
-			"" if Net.guest else "why.crew", "", ""])
+			"why.crew", "", ""])
 	ok("somebody who isn't aboard", orders.why_not(v, game.soldier()) == "why.not_aboard")
 	ok("those who can go do, the others don't", orders.out(v, [men[0], men[5]]) == "" and orders.is_leaving(v, men[5])
 			and not orders.is_leaving(v, men[0]))
@@ -205,7 +228,7 @@ func refused() -> void:
 	v = begin()
 	v.bay.door = 1000.0
 	orders.out(v, [v.riders()[0]])
-	pass_time(30.0)
+	pass_time(45.0)
 	if Net.guest:
 		ok("he didn't get out, and the player hears of it once", heard == ["news.still_aboard"] and orders.why_not(v, v.riders()[0]) == "")
 	else:

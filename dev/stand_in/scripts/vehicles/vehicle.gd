@@ -70,4 +70,16 @@ func takes(man) -> void:
 	count()
 
 func count() -> void:
-	net_aboard = riders().size()
+	net_aboard = bay.seated.size() + bay.above.size()
+
+# He runs the vehicle from now on and is no rider any more.
+func mans(role: int, man) -> void:
+	bay.seated.erase(man)
+	bay.above.erase(man)
+	man.carrier = self
+	man.on_hull = false
+	man.visible = false
+	man.bay_hidden = true
+	crew.known[role] = man
+	crew.names[role] = man.record
+	count()

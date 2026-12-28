@@ -2,6 +2,7 @@ extends Node
 ## The window with made-up vehicles, without the game.
 ##   godot --path dev/window                            to try it by hand (1 to 9: another vehicle, F2: the keys)
 ##   godot --path dev/window -- --pictures=<folder>      one picture of every vehicle and state
+##   godot --path dev/window -- --plain ...              every vehicle in its plain drawing, with made-up sizes and seats
 ##   more: --text=150 --contrast --calm --only=<name>
 
 const MOD := "../../dismount/"
@@ -13,6 +14,7 @@ var wishes := {}
 var pictures := ""
 var only := ""
 var art := MOD + "vehicles"
+var in_plain := false
 var _all := {}
 
 
@@ -21,6 +23,7 @@ func _ready() -> void:
 		if a.begins_with("--text="): wishes.text_size = int(a.trim_prefix("--text="))
 		elif a == "--contrast": wishes.contrast = true
 		elif a == "--calm": wishes.calm = true
+		elif a == "--plain": in_plain = true
 		elif a.begins_with("--pictures="): pictures = a.trim_prefix("--pictures=")
 		elif a == "--try":
 			add_child(load("res://try.gd").new())
@@ -42,7 +45,7 @@ func _ready() -> void:
 		print(m)
 		if m.do == "close": window.close())
 	_all = vehicles()
-	_all.merge(drawn(art))
+	_all.merge(plain() if in_plain else drawn(art))
 	if pictures != "":
 		await _take_all()
 		get_tree().quit()
@@ -54,7 +57,7 @@ func _ready() -> void:
 static func make() -> Control:
 	var here := ProjectSettings.globalize_path("res://").path_join(MOD)
 	var parts := {}
-	for file in ["look", "signs", "drawing", "seat_row", "sheet"]:
+	for file in ["look", "signs", "drawing", "seat_row", "fleet", "sheet"]:
 		var script := GDScript.new()
 		script.source_code = FileAccess.get_file_as_string(here.path_join("window/%s.gd" % file))
 		assert(script.source_code != "" and script.reload() == OK, file)
@@ -122,6 +125,13 @@ static func vehicles() -> Dictionary:
 	all.pickup.out = [man(9, {state = "out"}), man(11, {state = "out"})]
 	all.empty = {id = 6, name = "Armoured car", picture = null, seats = benches(4, 0.2, 0.5)}
 	all.crowd = {id = 7, name = "A lorry from another mod with a very long name", picture = null, seats = seat_them(benches(40, 0.3, 0.6), 40)}
+	# Seven vehicles, three of them selected. The window shows the second of those.
+	var fleet := []
+	for v in [[11, "M113", 8, 11, true], [2, "Truck", 12, 12, true], [12, "M113 2", 0, 11, true], [13, "Pickup", 6, 6, false], [14, "UH-60 Black Hawk", 12, 12, false], [15, "BTR-80", 0, 14, false], [16, "BTR-80 2", 3, 14, false]]:
+		fleet.append({id = v[0], name = v[1], men = v[2], seats = v[3], chosen = v[4]})
+	all.fleet = all.truck.duplicate(true)
+	all.fleet.fleet = fleet
+	all.nothing = {id = 0, name = "", seats = [], fleet = fleet.map(func(v: Dictionary) -> Dictionary: return v.merged({chosen = false}, true))}
 	return all
 
 
@@ -148,6 +158,46 @@ static func drawn(folder: String) -> Dictionary:
 			elif n % 4 != 3:
 				one.man = man(n)
 			view.seats.append(one)
+		all[look] = view
+	return all
+
+
+## Every vehicle as `game/plain.gd` draws it. Sizes and numbers of seats are guesses of ours.
+static func plain() -> Dictionary:
+	var here := ProjectSettings.globalize_path("res://").path_join(MOD)
+	var script := GDScript.new()
+	script.source_code = FileAccess.get_file_as_string(here.path_join("game/plain.gd"))
+	assert(script.reload() == OK)
+	var draws: RefCounted = script.new()
+	var looks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here.path_join("looks.json")))
+	looks["unknown"] = {name = "Something from another mod", shape = {}}
+	var all := {}
+	for look: String in looks:
+		var shape: Dictionary = looks[look].shape
+		var air := shape.has("reach")
+		var tank := shape.has("turret") and not shape.has("room")
+		var box := Vector3(12, 3.0 / shape.get("wide", 1.0), 3.6) if air else Vector3(7.2, 3.5, 2.5) if tank else Vector3(6.6, 2.7, 2.6) if shape.has("tracks") or shape.has("room") or shape.has("bed") else Vector3(9, 2.8, 3.0)
+		if shape.get("paint") == "sand": box = Vector3(5.2, 2.0, 1.9)
+		var inside := 0 if not shape.has("room") and not shape.is_empty() else 12 if look == "m35" else 8
+		var tops := []
+		var words: Variant = looks[look].get("top")
+		if words != null or (shape.has("tracks") and shape.has("room")):
+			var up: float = shape.bed[2] + 0.18 if shape.has("bed") else 0.9 if shape.has("room") else 0.6
+			for i in 12 if look == "m35_open" else words.size() if words is Array else 6:
+				tops.append(Vector3(box.x * (-0.08 - 0.13 * (i / 2) if inside == 0 and look != "m35_open" else -0.09 - 0.072 * (i / 2)), box.y * (0.3 if i % 2 == 0 else -0.3), box.z * up))
+		var started := Time.get_ticks_usec()
+		var made: Dictionary = draws.make(look, {shape = shape, box = box, crew = 2, inside = inside, top = tops, air = air})
+		var view := {id = look, name = str(looks[look].name), picture = made.picture, picture_top = made.picture_top, seats = []}
+		print("%s: %.0f ms" % [look, (Time.get_ticks_usec() - started) / 1000.0])
+		for id: String in made.seats:
+			var n: int = view.seats.size()
+			var crew := not id.begins_with("inside")
+			view.seats.append({place = "place.driver" if id == "driver" else "place.gunner" if crew else "place.inside", n = 0 if crew else n + 1, part = "crew" if crew else "inside", at = made.seats[id],
+				man = {id = 100 + n, name = NAMES[19 - n % 20], job = id if crew else "crew", state = "fine", can_leave = false, why = "why.crew"} if crew else man(n) if n % 4 != 3 else null})
+		for i in tops.size():
+			var at: Vector3 = tops[i] + Vector3(0, 0, made.lifts.get("top_%d" % (i + 1), 0.0))
+			var spot: Vector2 = Vector2(made.origin.x + made.scale * at.x, made.origin.y - made.scale * (at.y * 0.766 + at.z * 0.643)) / made.size
+			view.seats.append({place = "place.top", n = i + 1, part = "top", at = spot, man = man(i + 8) if i % 3 != 2 else null})
 		all[look] = view
 	return all
 
@@ -182,6 +232,16 @@ func _take_all() -> void:
 	window.short = true
 	window._refresh()
 	await _take("short")
+	window.short = false
+	window.listed = true
+	window.show_vehicle(_all.fleet)
+	await _take("list")
+	window.by_men = true
+	window._fleet.by_men = true
+	window.take_keys()
+	window._enter_list()
+	window._fleet.step(1)
+	await _take("list_keys")
 
 
 func _take(name: String) -> void:

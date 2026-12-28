@@ -142,14 +142,86 @@ func _run() -> void:
 	click(Vector2(1500, 100))
 	ok(not window.has_keys, "so does a click beside the window")
 
+	# Several vehicles
+	window.show_vehicle(all.pickup)
+	ok(not window._bar.visible, "one vehicle alone needs no way to others")
+	window.show_vehicle(all.fleet)
+	await wait()
+	ok(window._index.text.begins_with("2 of 3") and "7" in window._all_button.text, "the second of three selected, and seven in all")
+	click(middle(window._steps.get_child(2)))
+	ok(last() == {do = "show", id = 12}, "the arrow leads to the next one")
+	click(middle(window._steps.get_child(0)))
+	ok(last() == {do = "show", id = 11}, "and back")
+	click(middle(window._all_button))
+	await wait()
+	var list: Control = window._fleet
+	var names := func() -> Array: return list._list.get_children().map(func(r: Button) -> String: return r._name.text)
+	ok(list.visible and names.call() == ["BTR-80", "BTR-80 2", "M113", "M113 2", "Pickup", "Truck", "UH-60 Black Hawk"], "the list, from A to Z")
+	ok(list._rows[14]._count.text == "12/12" and list._rows[15]._count.text == "0/14", "how full they are")
+	ok(not list.get_global_rect().intersects(window._pane.get_global_rect()) and window.covers(middle(list)), "beside the window, and the mouse belongs to it")
+	click(middle(list._sorts.get_child(1)))
+	ok(names.call() == ["Truck", "UH-60 Black Hawk", "M113", "Pickup", "BTR-80 2", "BTR-80", "M113 2"] and last().by_men, "the fullest first")
+	click(middle(list._rows[13]))
+	ok(last() == {do = "choose", id = 13} and list.visible, "one that isn't selected gets selected, and the list stays")
+	click(middle(list._rows[12]))
+	ok(last() == {do = "show", id = 12}, "one that is selected is only shown")
+	var count := heard.size()
+	click(middle(list._rows[2]))
+	ok(heard.size() == count, "the one that is shown already does nothing")
+	window._pick(0)
+	var next: Dictionary = all.fleet.duplicate(true)
+	next.merge({id = 12, seats = all.pickup.seats}, true)
+	next.fleet = next.fleet.filter(func(v: Dictionary) -> bool: return v.id != 14)
+	next.fleet[2].men = 13
+	window.show_vehicle(next)
+	await wait()
+	ok(window._title.text == "M113 2" and window._index.text.begins_with("3 of 3") and window.picked.is_empty(), "the next vehicle, with its number, and nobody picked")
+	ok(names.call()[0] == "M113 2" and not list._rows.has(14), "the order follows the men, and who is lost is gone")
+	click(middle(window._steps.get_child(2)))
+	ok(last() == {do = "show", id = 11}, "after the last comes the first")
+	window.take_keys()
+	key(KEY_V)
+	ok(last() == {do = "show", id = 11}, "V: the next one")
+	key(KEY_L)
+	key(KEY_DOWN)
+	key(KEY_DOWN)
+	key(KEY_DOWN)
+	key(KEY_ENTER)
+	ok(last() == {do = "choose", id = 13}, "L, arrows and Enter: one from the list")
+	key(KEY_ESCAPE)
+	ok(window.has_keys and not list.visible, "Escape closes the list first")
+	key(KEY_ESCAPE)
+	window.show_vehicle(all.nothing)
+	await wait()
+	ok(list.visible and not window._pane.visible, "nothing selected: only the list")
+	click(middle(list._rows[14]))
+	ok(last() == {do = "choose", id = 14}, "from there straight to a vehicle")
+	click(middle(list._head.get_child(1)))
+	ok(last() == {do = "close"}, "and away")
+	window.show_vehicle(all.nothing.merged({fleet = []}, true))
+	await wait()
+	ok(list._none.visible and list.get_global_rect().encloses(list._none.get_global_rect()), "nobody to carry anybody")
+	window.listed = true
+	root.size = Vector2i(700, 600)
+	window.show_vehicle(all.fleet)
+	await wait()
+	ok(list.get_global_rect() == window._pane.get_global_rect(), "without room beside it the list lies on the window")
+	click(middle(list._rows[13]))
+	ok(last().do == "shape" and not window.listed and heard[-2] == {do = "choose", id = 13}, "and goes once one was pressed")
+
 	# Every vehicle in every size: nothing sticks out, no two signs on each other
 	for wish in [{}, {text_size = 150, contrast = true}]:
 		window.follow(wish.merged({calm = true}))
 		for room in [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1067, 600)]:
 			root.size = room
 			for name: String in all:
+				window.listed = true
 				window.show_vehicle(all[name])
 				await wait()
+				if window._fleet.visible and not Rect2(Vector2.ZERO, room).encloses(window._fleet.get_global_rect()):
+					ok(false, "the list sticks out: %s, %s, %s" % [name, room, wish])
+				if not window._pane.visible:
+					continue
 				var where := "%s, %s, text %d" % [name, room, wish.get("text_size", 100)]
 				var pane: Rect2 = window._pane.get_global_rect()
 				if not Rect2(Vector2.ZERO, room).encloses(pane):
@@ -199,7 +271,7 @@ func _run() -> void:
 				ok(false, "cut off at %d: %s" % [size, window._info.text])
 
 	# Whatever comes in, it stays standing.
-	for strange in [{}, {seats = [{}]}, {id = 1, seats = [{at = Vector2(NAN, 0), man = {}}], riders = []}, {seats = [{part = "wing", man = {job = "cook", state = "asleep", name = "a\nb"}}]}]:
+	for strange in [{}, {seats = [{}]}, {id = 0, fleet = [{}, {id = null, men = -3}]}, {id = 5, fleet = [{id = 5, men = 9, seats = 2, chosen = true}, {id = 6}]}, {id = 1, seats = [{at = Vector2(NAN, 0), man = {}}], riders = []}, {seats = [{part = "wing", man = {job = "cook", state = "asleep", name = "a\nb"}}]}]:
 		window.show_vehicle(strange)
 		await wait()
 	ok(window._pane != null, "strange views")

@@ -6,7 +6,7 @@ extends Node
 
 signal said(message: Dictionary)
 
-const PARTS := ["look", "signs", "drawing", "seat_row", "sheet"]
+const PARTS := ["look", "signs", "drawing", "seat_row", "fleet", "sheet"]
 ## Above everything the game shows in a battle, below its pages: shop, pause menu, end of the battle.
 const LAYER := 30
 const TEXT := ["Usual", "Large", "Very large"]
@@ -40,6 +40,8 @@ func setup(the_api, words: Dictionary) -> void:
 	_layer.add_child(sheet)
 	sheet.said.connect(_said)
 	sheet.short = bool(api.get_setting("short", false))
+	sheet.listed = bool(api.get_setting("list", false))
+	sheet.by_men = bool(api.get_setting("by_men", false))
 	var corner = api.get_setting("corner", null)
 	if corner is Array and corner.size() == 2 and corner.all(func(x: Variant) -> bool: return x is float or x is int):
 		sheet.corner = Vector2(corner[0], corner[1]).clamp(Vector2.ZERO, Vector2.ONE)
@@ -130,7 +132,9 @@ func take_keys() -> void:
 func _said(message: Dictionary) -> void:
 	match message.do:
 		"shape":
-			api.set_setting("short", message.short)
+			for what in ["short", "list", "by_men"]:
+				if api.get_setting(what, false) != message[what]:
+					api.set_setting(what, message[what])
 		"moved":
 			api.set_setting("corner", [message.corner.x, message.corner.y] if message.corner.is_finite() else null)
 	if not message.do in OURS:

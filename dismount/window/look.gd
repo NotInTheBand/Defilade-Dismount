@@ -169,19 +169,50 @@ func dress(made: Button, main: bool) -> void:
 	made.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
+## A square button with one of our signs.
+func sign_button(signs: GDScript, kind: String) -> Button:
+	var made := button("")
+	made.custom_minimum_size = Vector2.ONE * px(28)
+	var sign: Control = signs.Sign.new()
+	sign.signs = signs
+	sign.kind = kind
+	sign.colour = INK
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT, SIDE_TOP]:
+		sign.set_offset(side, px(8))
+	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+		sign.set_offset(side, -px(8))
+	made.add_child(sign)
+	made.set_meta("sign", sign)
+	return made
+
+
+## One of several buttons of which exactly one is on. That one has a thick lower edge, so nobody has to tell it by its colour.
+func tab(made: Button, on: bool) -> void:
+	for x in [["normal", 0.0], ["hover", 0.08], ["pressed", 0.12]]:
+		var s := box(Color(ACCENT, 0.2 + x[1]) if on else Color(1, 1, 1, 0.05 + x[1]), 9, 3)
+		s.set_border_width_all(1)
+		s.border_color = LINE if not on else ACCENT
+		if on:
+			s.border_width_bottom = 3
+		made.add_theme_stylebox_override(x[0], s)
+
+
 ## The dark sheet with one cut corner.
+func draw_pane(on: Control) -> void:
+	const CUT := 14.0
+	var w := on.size.x
+	var h := on.size.y
+	var shape := PackedVector2Array([Vector2.ZERO, Vector2(w - CUT, 0), Vector2(w, CUT), Vector2(w, h), Vector2(0, h)])
+	on.draw_colored_polygon(shape, GLASS)
+	shape.append(Vector2.ZERO)
+	on.draw_polyline(shape, EDGE, 1.0, true)
+	on.draw_rect(Rect2(0, 0, 44, 2), ACCENT)
+
+
 class Pane extends PanelContainer:
-	var cut := 14.0
 	var look: RefCounted
 
-	func _ready() -> void:
-		resized.connect(queue_redraw)
-
 	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		var shape := PackedVector2Array([Vector2.ZERO, Vector2(w - cut, 0), Vector2(w, cut), Vector2(w, h), Vector2(0, h)])
-		draw_colored_polygon(shape, look.GLASS)
-		shape.append(Vector2.ZERO)
-		draw_polyline(shape, look.EDGE, 1.0, true)
-		draw_rect(Rect2(0, 0, 44, 2), look.ACCENT)
+		look.draw_pane(self)

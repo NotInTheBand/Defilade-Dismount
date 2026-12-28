@@ -175,6 +175,12 @@ func _run() -> void:
 	root.push_input(move, true)
 	await wait()
 	ok(not window._tip.visible, "and it goes with the mouse")
+	for b: Button in [window._main, window._land]:
+		move.position = middle(b)
+		move.global_position = move.position
+		root.push_input(move, true)
+		await wait()
+		ok(window._tip.visible and "crew stays" in window._tip_text.text and (b == window._land or window._tip_text.text.begins_with("9 men")), "the button says who goes: " + window._tip_text.text)
 	click(middle(window._main))
 	ok(last() == {do = "everyone_out"}, "all together still get out")
 	window.show_vehicle(all.unsure)

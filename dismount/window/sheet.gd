@@ -63,7 +63,7 @@ var _flag_sign: Control
 var _flag_text: Label
 var _tip: PanelContainer
 var _tip_text: Label
-var _tip_on := {}                 # what it is about: {seat, on_row}, {vehicle} or {flag}
+var _tip_on := {}                 # what it is about: {seat, on_row}, {vehicle}, {button} or {flag}
 var _is_over := false             # the list lies on the window
 var _in_list := false             # the keys are in the list of vehicles
 var _main: Button
@@ -348,6 +348,9 @@ func _build() -> void:
 	_main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_main.pressed.connect(_send)
 	foot.add_child(_main)
+	for b: Button in [_land, _main]:
+		b.mouse_entered.connect(func() -> void: _tell({button = b}))
+		b.mouse_exited.connect(func() -> void: _tell({}))
 	for b: Button in [_clear, _land, _main]:
 		b.custom_minimum_size.y = look.px(38)
 	_build_fleet()
@@ -802,6 +805,16 @@ func _tell(what: Dictionary) -> void:
 	_show_tip()
 
 
+## What the big button does while nobody is picked: it never takes the crew along.
+func _who_goes() -> String:
+	if not picked.is_empty():
+		return ""
+	if _main.disabled:
+		return view.everyone
+	var count: int = view.more + view.seats.filter(func(s: Dictionary) -> bool: return s.part != "crew" and s.man != null and s.man.state in ["fine", "wounded"]).size()
+	return look.say("foot.goes_one" if count == 1 else "foot.goes", {count = count})
+
+
 ## Rows find their places after a change, and lists scroll under the mouse. So the reason follows what it is about.
 func _process(_delta: float) -> void:
 	if _tip != null and _tip.visible:
@@ -818,6 +831,9 @@ func _show_tip() -> void:
 	if _tip_on.has("flag") and _flag.is_visible_in_tree():
 		text = view.exits.why
 		on = _flag.get_global_rect()
+	elif _tip_on.has("button") and _tip_on.button.is_visible_in_tree():
+		text = look.say("foot.land_says") if _tip_on.button == _land else _who_goes()
+		on = _tip_on.button.get_global_rect()
 	elif _tip_on.has("vehicle") and _fleet.visible:
 		for v in view.fleet:
 			if is_same(v.id, _tip_on.vehicle):

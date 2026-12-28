@@ -228,7 +228,7 @@ func refused() -> void:
 	v = begin()
 	v.bay.door = 1000.0
 	orders.out(v, [v.riders()[0]])
-	pass_time(45.0)
+	pass_time(60.0) # Longer than the time a man gets where the battle runs elsewhere.
 	if Net.guest:
 		ok("he didn't get out, and the player hears of it once", heard == ["news.still_aboard"] and orders.why_not(v, v.riders()[0]) == "")
 	else:

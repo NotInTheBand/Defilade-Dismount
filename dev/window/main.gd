@@ -125,6 +125,8 @@ static func vehicles() -> Dictionary:
 	all.pickup.out = [man(9, {state = "out"}), man(11, {state = "out"})]
 	all.empty = {id = 6, name = "Armoured car", picture = null, seats = benches(4, 0.2, 0.5)}
 	all.crowd = {id = 7, name = "A lorry from another mod with a very long name", picture = null, seats = seat_them(benches(40, 0.3, 0.6), 40)}
+	# Riders only on top, as on a tank.
+	all.deck = {id = 8, name = "Tank with men on it", picture = g, picture_top = g, seats = crew.call(["driver", "gunner"], 0.6) + seat_them(benches(6, 0.1, 0.3, "top", "Deck"), 4)}
 	# Seven vehicles, three of them selected. The window shows the second of those.
 	var fleet := []
 	for v in [[11, "M113", 8, 11, true], [2, "Truck", 12, 12, true], [12, "M113 2", 0, 11, true], [13, "Pickup", 6, 6, false], [14, "UH-60 Black Hawk", 12, 12, false], [15, "BTR-80", 0, 14, false], [16, "BTR-80 2", 3, 14, false]]:
@@ -132,6 +134,9 @@ static func vehicles() -> Dictionary:
 	all.fleet = all.truck.duplicate(true)
 	all.fleet.fleet = fleet
 	all.nothing = {id = 0, name = "", seats = [], fleet = fleet.map(func(v: Dictionary) -> Dictionary: return v.merged({chosen = false}, true))}
+	all.many = all.truck.duplicate(true)
+	all.many.name = "Armoured carrier 21"
+	all.many.fleet = range(30).map(func(i: int) -> Dictionary: return {id = 2 if i == 20 else 200 + i, name = "Armoured carrier %d" % (i + 1), men = i * 7 % 13, seats = 12, chosen = i > 18 and i < 24})
 	return all
 
 
@@ -236,6 +241,10 @@ func _take_all() -> void:
 	window.listed = true
 	window.show_vehicle(_all.fleet)
 	await _take("list")
+	window.show_vehicle(_all.many)
+	window._fleet.show_it()
+	await _take("list_many")
+	window.show_vehicle(_all.fleet)
 	window.by_men = true
 	window._fleet.by_men = true
 	window.take_keys()

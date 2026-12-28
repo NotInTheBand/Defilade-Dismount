@@ -80,6 +80,7 @@ func _draw() -> void:
 
 
 func fill(new_fleet: Array, new_shown: Variant) -> void:
+	var look_for := not is_same(shown, new_shown) or _rows.is_empty()
 	fleet = new_fleet
 	shown = new_shown
 	_none.visible = fleet.is_empty()
@@ -100,6 +101,8 @@ func fill(new_fleet: Array, new_shown: Variant) -> void:
 			_rows[id].queue_free()
 			_rows.erase(id)
 	_sort()
+	if look_for:
+		show_it()
 
 
 func _sort(at_once := false) -> void:
@@ -133,6 +136,14 @@ func mark() -> void:
 		_rows[v.id].fill(v, is_same(v.id, shown), at != null and is_same(v.id, at))
 
 
+## Scrolls to the vehicle whose seats are shown, once the list has its size.
+func show_it() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree() and _rows.has(shown) and is_visible_in_tree():
+		_scroll.ensure_control_visible(_rows[shown])
+
+
 ## For the keys: from the vehicle one is at to the next one.
 func step(by: int) -> void:
 	if _order.is_empty():
@@ -155,6 +166,7 @@ class Row extends Button:
 	var look: RefCounted
 	var vehicle := {}
 	var _name: Label
+	var _number: Label
 	var _count: Label
 	var _bar: Bar
 	var _sign: Control
@@ -180,8 +192,15 @@ class Row extends Button:
 		_sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		all.add_child(_sign)
 		_name = look.label("", 14, look.INK, 560)
-		_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		all.add_child(_name)
+		var words := Control.new()     # laid out by hand, so that a long name never pushes the numbers away
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		all.add_child(words)
+		words.add_child(_name)
+		_number = look.label("", 14, look.INK, 560)
+		_number.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		words.add_child(_number)
+		words.resized.connect(_fit_name)
 		_bar = Bar.new()
 		_bar.look = look
 		_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -198,13 +217,29 @@ class Row extends Button:
 	func show_signs(yes: bool) -> void:
 		_sign.visible = yes
 
+	## The name is as wide as its words, or as what the number leaves.
+	func _fit_name() -> void:
+		var room: Vector2 = _name.get_parent().size
+		var number := _number.get_combined_minimum_size().x if _number.visible else 0.0
+		var gap: float = look.px(4) if _number.visible else 0.0
+		var wide := ceilf(_name.get_theme_font("font").get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, look.px(14)).x) + 1.0
+		wide = clampf(wide, 0.0, maxf(room.x - number - gap, 0.0))
+		for one: Array in [[_name, 0.0, wide], [_number, wide + gap, number]]:
+			var high: float = one[0].get_combined_minimum_size().y
+			one[0].position = Vector2(one[1], roundf((room.y - high) * 0.5))
+			one[0].size = Vector2(one[2], high)
+
 	func fill(v: Dictionary, is_shown: bool, here: bool) -> void:
 		vehicle = v
 		var now := [v, is_shown, here]
 		if now == _was:
 			return
 		_was = now.duplicate(true)
-		_name.text = v.name
+		var split: PackedStringArray = look.name_and_number(v.name)
+		_name.text = split[0]
+		_number.text = split[1]
+		_number.visible = split[1] != ""
+		_fit_name()
 		_count.text = look.say("fleet.count", {men = v.men, seats = v.seats})
 		_count.add_theme_color_override("font_color", look.INK if v.men > 0 else look.FAINT)
 		_bar.part = clampf(v.men / float(maxi(v.seats, 1)), 0.0, 1.0)

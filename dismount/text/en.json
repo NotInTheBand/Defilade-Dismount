@@ -6,6 +6,7 @@
 	"head.less": "Hide the list",
 	"head.more": "Show the list",
 	"layer.inside": "Inside {men} of {seats}",
+	"layer.crew": "Crew",
 	"layer.top": "On top {men} of {seats}",
 	"fleet.title": "Your vehicles",
 	"fleet.close": "Close the list",

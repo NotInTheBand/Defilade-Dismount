@@ -142,6 +142,18 @@ func _run() -> void:
 	click(Vector2(1500, 100))
 	ok(not window.has_keys, "so does a click beside the window")
 
+	window.show_vehicle(all.deck)
+	await wait()
+	ok(window.layer == "top" and window._rows.size() == 4 and window._tabs.get_child(0).text == "Crew", "riders only on top: the window begins there, below is only the crew")
+	var empty_deck: Dictionary = all.deck.duplicate(true)
+	empty_deck.id = 88
+	for s in empty_deck.seats:
+		if s.part == "top":
+			s.man = null
+	window.show_vehicle(all.pickup)
+	window.show_vehicle(empty_deck)
+	ok(window.layer == "top", "also when nobody sits there")
+
 	# Several vehicles
 	window.show_vehicle(all.pickup)
 	ok(not window._bar.visible, "one vehicle alone needs no way to others")
@@ -155,7 +167,7 @@ func _run() -> void:
 	click(middle(window._all_button))
 	await wait()
 	var list: Control = window._fleet
-	var names := func() -> Array: return list._list.get_children().map(func(r: Button) -> String: return r._name.text)
+	var names := func() -> Array: return list._list.get_children().map(func(r: Button) -> String: return r.vehicle.name)
 	ok(list.visible and names.call() == ["BTR-80", "BTR-80 2", "M113", "M113 2", "Pickup", "Truck", "UH-60 Black Hawk"], "the list, from A to Z")
 	ok(list._rows[14]._count.text == "12/12" and list._rows[15]._count.text == "0/14", "how full they are")
 	ok(not list.get_global_rect().intersects(window._pane.get_global_rect()) and window.covers(middle(list)), "beside the window, and the mouse belongs to it")
@@ -175,7 +187,7 @@ func _run() -> void:
 	next.fleet[2].men = 13
 	window.show_vehicle(next)
 	await wait()
-	ok(window._title.text == "M113 2" and window._index.text.begins_with("3 of 3") and window.picked.is_empty(), "the next vehicle, with its number, and nobody picked")
+	ok(window._title.text == "M113" and window._number.text == "2" and window._index.text.begins_with("3 of 3") and window.picked.is_empty(), "the next vehicle, with its number, and nobody picked")
 	ok(names.call()[0] == "M113 2" and not list._rows.has(14), "the order follows the men, and who is lost is gone")
 	click(middle(window._steps.get_child(2)))
 	ok(last() == {do = "show", id = 11}, "after the last comes the first")
@@ -191,6 +203,13 @@ func _run() -> void:
 	key(KEY_ESCAPE)
 	ok(window.has_keys and not list.visible, "Escape closes the list first")
 	key(KEY_ESCAPE)
+	window.listed = true
+	window.show_vehicle(all.many)
+	await wait()
+	await wait()
+	ok(list._scroll.get_global_rect().encloses(list._rows[2].get_global_rect()), "a long list begins where the shown vehicle is")
+	ok(list._rows[228]._number.text == "29" and list._rows[228]._count.get_global_rect().position.x > list._rows[228]._number.get_global_rect().end.x, "a long name keeps its number")
+	ok(list._rows[228]._count.get_global_rect().end.x <= list._rows[228].get_global_rect().end.x, "and pushes nothing out")
 	window.show_vehicle(all.nothing)
 	await wait()
 	ok(list.visible and not window._pane.visible, "nothing selected: only the list")

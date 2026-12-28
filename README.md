@@ -26,6 +26,8 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 
 ![An M113 in the window, and beside it the list of vehicles with how full each one is](docs/pictures/list.jpg)
 
+![33 vehicles, each drawn from the side with its roof off](docs/pictures/vehicles.jpg)
+
 It shows only your own vehicles, never an enemy's or an ally's. It never changes the game's own files.
 
 ## Good to know

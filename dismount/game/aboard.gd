@@ -309,7 +309,7 @@ func _keep_places(v, inside: Array, room: int) -> Dictionary:
 		if not here.has(id) or kept[id] >= room:
 			kept.erase(id)
 	var fresh := inside.filter(func(s): return not kept.has(s.get_instance_id()))
-	var order: Array = v.bay.inside
+	var order: Array = v.bay.inside if is_instance_valid(v.bay) else []      # diggers and the like carry nobody
 	fresh.sort_custom(func(a, b):
 		var at_a := order.find(a)
 		var at_b := order.find(b)

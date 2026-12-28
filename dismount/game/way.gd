@@ -25,7 +25,8 @@ const NEEDS := {
 }
 
 const MOST := 64          # men in one order
-const PATIENCE := 5.0     # seconds until the first man has to be out, or the game is asked instead. A pause doesn't count
+const PATIENCE := 25.0    # seconds until the first man has to be out, or the game is asked instead. A pause doesn't count.
+                          # Men need 7 seconds to get out of a helicopter, and big battles run slower than the clock.
 
 var api
 var _net                  # the game's script about the connection
@@ -135,9 +136,9 @@ func _came(action: String, values) -> void:
 		_answers[action].call(vehicle, men, more if more is Dictionary else {})
 
 
+# DefiladeSE says "window" only for a solo battle in a process of its own, never in a match with others.
 func _can_send() -> bool:
-	return api != null and api.has_method("in_battle") and api.has_method("where") and api.where() == "window" \
-			and not api.is_online_mp()
+	return api != null and api.has_method("in_battle") and api.has_method("where") and api.where() == "window"
 
 
 # The game's window only shows what another process works out: a joined player's, and that of a battle with its own process.

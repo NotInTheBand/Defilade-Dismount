@@ -41,8 +41,7 @@ class Api:
 	var sent := []
 	func get_tree() -> SceneTree: return tree
 	func get_game(): return game
-	func where() -> String: return place
-	func is_online_mp() -> bool: return online
+	func where() -> String: return "both" if online else place  # as DefiladeSE does in a match
 	func log_info(_what) -> void: pass
 	func register_battle_action(action: String, what: Callable) -> void: actions[action] = what
 	func in_battle(action: String, values: Dictionary) -> bool:
@@ -179,37 +178,37 @@ func _no_answer() -> void:
 	var asked := [0]
 	var ask := func(): asked[0] += 1
 	w.way.send("out", w.hull, [w.men[0]], {}, ask)
-	_wait(w, 4.0)
+	_wait(w, 20.0)
 	ok("it waits a while", asked[0] == 0)
 	paused = true
 	_wait(w, 60.0)
 	paused = false
 	ok("a pause doesn't count", asked[0] == 0)
-	_wait(w, 2.0)
+	_wait(w, 6.0)
 	ok("nobody answers: the game is asked, once", asked[0] == 1)
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("and not again", asked[0] == 1)
 	ok("for the rest of this battle it's asked at once", w.way.now() == "asked")
 	w.api.game.arena = Node.new()
 	ok("the next battle gets another chance", w.way.now() == "battle")
 	w.way.send("out", w.hull, [w.men[0], w.men[1]], {}, ask)
 	w.men[1].carrier = null
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("one man out is answer enough", asked[0] == 1 and w.way.now() == "battle")
 	w.way.send("out", w.hull, [w.men[0]], {}, ask)
 	w.way.forget([w.men[0]])
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("an order taken back isn't followed up", asked[0] == 1)
 	w.way.send("out", w.hull, [w.men[0]], {}, ask)
 	w.men[0].free()
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("nor one to a man who is gone", asked[0] == 1)
 	w.way.send("out", w.hull, [w.men[2]], {}, ask)
 	w.hull.free()
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("nor one to a vehicle that is gone", asked[0] == 1)
 	w = side(true, "window")
 	w.way.send("out", w.hull, [w.men[0]], {}, ask)
 	w.api.game.arena = Node.new()
-	_wait(w, 20.0)
+	_wait(w, 40.0)
 	ok("nor one from the battle before", asked[0] == 1)

@@ -85,8 +85,9 @@ func take(shot: Dictionary) -> void:
 		seats.append(made)
 	var fleet := []
 	for v: Array in shot.get("fleet", []):
-		fleet.append({id = hash(shot.name) if v[0] == look.name else hash(v[0]), name = v[0], men = aboard if v[0] == look.name else int(v[1]), seats = riders if v[0] == look.name else int(v[2]), chosen = v[3]})
+		fleet.append({id = hash(shot.name) if v[0] == look.name else hash(v[0]), name = v[0], men = aboard if v[0] == look.name else int(v[1]), seats = riders if v[0] == look.name else int(v[2]), chosen = v[3], together = v.size() > 4})
 	var view := {id = hash(shot.name), name = look.name, picture = drawing(shot.look), picture_top = drawing(shot.look + "_top"), fleet = fleet,
+		exits = {how = "together", why = "why.air"} if shot.get("flying", false) else {how = "each", why = ""},
 		riders = [aboard, riders], seats = seats, note = "", everyone_says = "foot.ropes" if shot.get("flying", false) else "", can_land = shot.get("flying", false)}
 	window.close()
 	window.follow({calm = true, text_size = shot.get("text", 100), contrast = shot.get("contrast", false)})

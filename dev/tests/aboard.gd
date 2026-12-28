@@ -169,6 +169,10 @@ func _crew() -> void:
 	ok("a lost driver leaves an empty seat", view["seats"][0]["man"] == null and view["seats"][0]["why"] == "why.seat_lost" and view["riders"] == [0, 0])
 	v.crew.count = 0
 	ok("a vehicle without anybody says so", aboard.read(v)["seats"].is_empty() and aboard.read(v)["note"] == "note.unmanned")
+	v.crew.count = 2
+	v.bay.queue_free()
+	v.bay = null
+	ok("a vehicle that carries nobody still shows its crew", aboard.read(v).get("seats", []).size() == 2)
 	v.dead = true
 	ok("nothing about a wreck", aboard.read(v).is_empty())
 

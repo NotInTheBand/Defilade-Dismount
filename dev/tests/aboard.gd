@@ -14,10 +14,12 @@ const TOPS := [{"at": Vector3(-0.3, 0.9, -0.1)}, {"at": Vector3(0.3, 0.9, -0.1)}
 class Orders extends RefCounted:
 	var told := []                 # men who were told to get out
 	var outside := []
+	var all_or_nobody := []        # vehicles
 	func why_not(_v, s) -> String: return "why.air" if s.record.last == "Sato" else ""
 	func why_not_all(_v) -> String: return ""
 	func is_leaving(_v, s) -> bool: return told.has(s)
 	func back_in_who(_v) -> Array: return outside
+	func exits(v) -> Dictionary: return {"how": "together", "why": "why.air"} if all_or_nobody.has(v) else {"how": "each", "why": ""}
 
 var bad := 0
 var api
@@ -101,7 +103,13 @@ func _a_truck() -> void:
 	orders.outside = [out]
 	ok("also to one who is out", aboard.men(v, [out.get_instance_id()]) == [out] and aboard.read(v)["out"][0]["state"] == "out")
 	orders.outside = []
+	ok("one by one, or only all at once", view["exits"]["how"] == "each" and not aboard.fleet([v], [])[0]["together"])
+	orders.all_or_nobody = [v]
+	ok("asked anew at every look", aboard.read(v)["exits"] == {"how": "together", "why": "why.air"} and aboard.fleet([v], [])[0]["together"])
+	ok("whoever can't leave has a reason, also in the crew", aboard.read(v)["seats"].all(func(seat):
+		return seat["man"] == null or seat["man"]["can_leave"] == (seat["man"]["why"] == "")))
 	aboard.setup(api, {"plain": plain})
+	ok("without orders nobody claims to know", aboard.read(v)["exits"]["how"] == "unknown" and not aboard.fleet([v], [])[0]["together"])
 	ok("without orders all are shown and nobody can leave", _men(aboard.read(v), "inside").values().all(func(m): return not m["can_leave"] and m["why"] == "why.no_orders"))
 	aboard.setup(api, {"plain": plain, "orders": orders})
 

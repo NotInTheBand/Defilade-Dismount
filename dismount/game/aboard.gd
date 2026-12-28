@@ -174,7 +174,7 @@ func _word_for(v, look: String) -> String:
 		word = str(names[kind])
 		# The game itself renames one of its own.
 		if before is Array and _kind_name(kind) != "ARTILLERY" and kind < before.size() and str(before[kind]) != word:
-			return word.capitalize() if word == word.to_upper() else word
+			return _calm(word)
 	if _looks.has(look):
 		return str(_looks[look].get("name", look))
 	if _kind_name(kind) != "":
@@ -185,7 +185,20 @@ func _word_for(v, look: String) -> String:
 		word = str(v.get("display_name")) if v.get("display_name") is String else ""
 	if word == "":
 		word = "Vehicle"
-	return word.capitalize() if word == word.to_upper() else word
+	return _calm(word)
+
+
+# "TROOP HAULER" becomes "Troop Hauler". Whatever has a number in it or is as short as "APC" stays: "M2A3 BRADLEY" becomes "M2A3 Bradley".
+static func _calm(word: String) -> String:
+	if word != word.to_upper():
+		return word
+	var out := []
+	for part in word.split(" ", false):
+		var is_word: bool = part.length() > 3
+		for i in part.length():
+			is_word = is_word and not part[i].is_valid_int()
+		out.append(part.left(1) + part.substr(1).to_lower() if is_word else part)
+	return " ".join(out)
 
 
 # The name under which the drawings of this vehicle lie: that of the game's model, with three exceptions.

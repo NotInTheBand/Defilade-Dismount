@@ -36,10 +36,14 @@ Using it
 
 What was tried
 --------------
-- The real game, 28 December 2026: two solo skirmishes that played by
-  themselves, one with the battle in one program and one in two. Men got out
-  one by one, by twos while driving, and all at once from a Stryker, a Leopard
-  and a Black Hawk, and the crews stayed.
+- The real game, 28 December 2026: four solo skirmishes that played by
+  themselves, two with the battle in one program and two with it in two. Men
+  got out one by one and all at once from a Stryker, a Bradley, an M35 truck,
+  a Leopard and a Black Hawk, by twos from the driving ground vehicles, and
+  the crews stayed. The truck got its seats from our test, because a truck
+  you buy in a skirmish carries nobody.
+- A vehicle whose model was swapped for a plain box, there too. No real
+  modpack yet.
 - No match with others yet.
 
 

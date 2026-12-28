@@ -213,6 +213,8 @@ func _from_other_mods() -> void:
 			and view["picture"] != null and view["name"] == "Vehicle")
 	ok("its crew of three, who stay", crew.size() == 3 and crew["crew_3"]["job"] == "crew" and crew.values().all(func(man): return man["why"] == "why.crew"))
 	ok("nobody's sign lies on another's", _least(view["seats"]) >= 50)
+	ok("names in capitals are calmed, types with a number aren't", ["TROOP HAULER", "M2A3 BRADLEY", "M2A3", "APC", "Ork Buggy", ""].map(aboard._calm)
+			== ["Troop Hauler", "M2A3 Bradley", "M2A3", "APC", "Ork Buggy", ""])
 	ok("and it is in the list", aboard.fleet([v], [])[0]["seats"] == 40 and aboard.fleet([v], [])[0]["name"] == "Vehicle")
 
 	v = game.vehicle("APC", 0, 5)

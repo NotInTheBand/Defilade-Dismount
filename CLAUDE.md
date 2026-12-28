@@ -2,7 +2,7 @@
 
 A mod for the Steam game Defilade: a window with the seats of the vehicle you have chosen, drawn with its lid off, with everybody's name, and with orders to send out one man or everybody. The user named it and asked for it on 27 December 2026.
 
-**State (28 December 2026): everything planned for 0.1.0 is built, not published. It ran in the real game for the first time that day,** unattended, in two solo skirmishes (battle in one program and in two), and no order went wrong. Before that it was tried in a made-up game (`dev/stand_in`), also in a released build and with the real DefiladeSE 1.3.0, and its orders outside this repository. What comes next is a short second run and a quarter of an hour played by hand, which also decide about `battle_process`. After them, the "not tried" lines in `README.md`, `README-players.txt` and on the Nexus page change together.
+**State (28 December 2026): everything planned for 0.1.0 is built, not published. It ran in the real game for the first time that day,** unattended, in four solo skirmishes (battle in one program and in two), and no order went wrong. Before that it was tried in a made-up game (`dev/stand_in`), also in a released build and with the real DefiladeSE 1.3.0, and its orders outside this repository. What comes next is a quarter of an hour played by hand, which also decides about `battle_process`. After it, the "not tried" lines in `README.md`, `README-players.txt` and on the Nexus page change together.
 
 **This repository is public.** Never commit any of these, or put them in an issue or pull request:
 

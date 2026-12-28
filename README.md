@@ -4,7 +4,7 @@
 
 **See who sits where in your vehicles, and get them out one by one or all at once.** A mod for the Steam game Defilade.
 
-> **In the making.** There is no download yet, and On 28 December 2026 it ran in the real game in two solo skirmishes that played by themselves, one with the battle in one program and one in two. Men got out one by one, by twos while driving, and all at once from a Stryker, a Leopard and a Black Hawk, and the crews stayed. A match with others hasn't been tried. This page describes what version 0.1.0 is built to do.
+> **In the making.** There is no download yet. On 28 December 2026 it ran in the real game in four solo skirmishes that played by themselves, two with the battle in one program and two with it in two. Men got out one by one and all at once from a Stryker, a Bradley, an M35 truck, a Leopard and a Black Hawk, by twos from the driving ground vehicles, and the crews stayed. A match with others hasn't been tried. The truck got its seats from our test, because a truck you buy in a skirmish carries nobody. This page describes what version 0.1.0 is built to do.
 
 Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the arrow beside a man to get him out, pick several and get those out, or let everybody out with one button.
 
@@ -15,7 +15,7 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 ## What it does
 
 - **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. There are 34.
-- **Ready for modpacks.** A vehicle that another mod adds or rebuilds gets a seat plan with as many seats as it has in that moment. Names, exits and orders work the same there. So far this was tried outside the game only.
+- **Ready for modpacks.** A vehicle that another mod adds or rebuilds gets a seat plan with as many seats as it has in that moment. Names, exits and orders work the same there. Tried in the real game with a vehicle whose model was swapped for a plain box, not with a real modpack yet.
 - **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
 - **You see beforehand who can get out.** The window asks the running game each time, also for whether a vehicle lets out single men or only everybody.

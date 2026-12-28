@@ -136,9 +136,9 @@ func _came(action: String, values) -> void:
 		_answers[action].call(vehicle, men, more if more is Dictionary else {})
 
 
+# DefiladeSE says "window" only for a solo battle in a process of its own, never in a match with others.
 func _can_send() -> bool:
-	return api != null and api.has_method("in_battle") and api.has_method("where") and api.where() == "window" \
-			and not api.is_online_mp()
+	return api != null and api.has_method("in_battle") and api.has_method("where") and api.where() == "window"
 
 
 # The game's window only shows what another process works out: a joined player's, and that of a battle with its own process.

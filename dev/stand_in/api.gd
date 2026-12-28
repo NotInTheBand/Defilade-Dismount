@@ -51,7 +51,7 @@ func get_tree() -> SceneTree: return root.get_tree()
 func get_camera() -> Camera3D: return root.get_viewport().get_camera_3d()
 func is_in_match() -> bool: return is_instance_valid(game) and game.fighting
 func is_online_mp() -> bool: return blocked
-func where() -> String: return place
+func where() -> String: return "both" if blocked else place
 func add_overlay(node: Node) -> void: root.add_child(node)
 
 func register_setting(key: String, spec: Dictionary) -> Variant:

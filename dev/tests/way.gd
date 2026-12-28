@@ -41,8 +41,7 @@ class Api:
 	var sent := []
 	func get_tree() -> SceneTree: return tree
 	func get_game(): return game
-	func where() -> String: return place
-	func is_online_mp() -> bool: return online
+	func where() -> String: return "both" if online else place  # as DefiladeSE does in a match
 	func log_info(_what) -> void: pass
 	func register_battle_action(action: String, what: Callable) -> void: actions[action] = what
 	func in_battle(action: String, values: Dictionary) -> bool:

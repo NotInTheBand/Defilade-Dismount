@@ -14,7 +14,9 @@ extends RefCounted
 #   tracks   [from, to, up], or wheels: [radius, along, along, ...]
 #   cab      [from, to, floor, sill, roof]: opened, with chairs for the crew
 #   room     the same for the men inside, with two benches
+#   hut      the same for somebody of the crew who sits behind
 #   bed      the same, but open in reality, too
+#   roof     side view of what covers the cab in the picture with the lid on
 #   extra    [{side: [[along, up], ...], across: [from, to], paint}]: drawn after the body
 #   turret   [along, across, radius along, from up, to up], gun: [to along, up]
 #   driver, gunner   [along, across, up] of their seats
@@ -79,7 +81,7 @@ func _make(told: Dictionary) -> Dictionary:
 	_paint = str(shape.get("paint", "hull"))
 	var whole: Vector3 = told["box"]
 	_box = Vector3(whole.x, whole.y * float(shape.get("wide", 1.0)), whole.z)
-	var reach: Array = shape.get("reach", [0.0, 1.0]).duplicate()
+	var reach := _reach(shape)
 	var high := _highest(shape)
 	for at in told["top"]:
 		high = maxf(high, at.z / _box.z)
@@ -121,6 +123,21 @@ func _make(told: Dictionary) -> Dictionary:
 	return out
 
 
+# From where to where it goes along: as given, or as far as its parts go.
+func _reach(shape: Dictionary) -> Array:
+	if shape.has("reach"):
+		return shape["reach"].duplicate()
+	var sides: Array = [shape.get("body", ANY["body"])] + shape.get("extra", []).map(func(it): return it["side"])
+	var out := [0.0, 1.0]
+	if shape.has("gun"):
+		out[1] = maxf(out[1], shape["gun"][0])
+	for side in sides:
+		for point in side:
+			out[0] = minf(out[0], point[0])
+			out[1] = maxf(out[1], point[0])
+	return out
+
+
 func _highest(shape: Dictionary) -> float:
 	var high := 0.3
 	for point in shape.get("body", ANY["body"]):
@@ -128,7 +145,7 @@ func _highest(shape: Dictionary) -> float:
 	for it in shape.get("extra", []):
 		for point in it["side"]:
 			high = maxf(high, point[1])
-	for name in ["cab", "room", "bed"]:
+	for name in ["cab", "room", "bed", "hut"]:
 		if shape.has(name):
 			high = maxf(high, shape[name][4])
 	return maxf(high, shape["turret"][4]) if shape.has("turret") else high
@@ -192,7 +209,7 @@ func _draw(shape: Dictionary, chairs: Array, benches: Array, told: Dictionary, o
 	var body := _points(shape.get("body", ANY["body"]))
 	var rooms := []
 	var in_it := []                # who sits there: benches, men on top
-	for name in ["bed", "cab", "room"]:
+	for name in ["bed", "hut", "cab", "room"]:
 		if shape.has(name) and (name == "bed" or open) and (name != "room" or told["inside"] > 0):
 			rooms.append(_opened(shape[name], told["top"] if name == "bed" else []))
 			in_it.append([benches if name == "room" else [], told["top"] if name == "bed" else []])
@@ -202,6 +219,8 @@ func _draw(shape: Dictionary, chairs: Array, benches: Array, told: Dictionary, o
 	if shape.has("wheels"):
 		_wheels(shape["wheels"], half - 0.05, true)
 	_block(body, half, -half, _paint)
+	if not open and shape.has("roof"):
+		_block(_points(shape["roof"]), half - 0.05, 0.05 - half, _paint)
 	for i in rooms.size():
 		_room(rooms[i], in_it[i][0], in_it[i][1])
 	for it in shape.get("extra", []):
@@ -222,8 +241,8 @@ func _draw(shape: Dictionary, chairs: Array, benches: Array, told: Dictionary, o
 			_ellipse(at, 0.24, Color("8a8a66"))
 			_ellipse(at, 0.17, Color("4a5052"))
 	_image.shrink_x2()
-	var reach: Array = shape.get("reach", [0.0, 1.0])
-	_cut_off(reach)
+	if shape.has("reach"):
+		_cut_off(shape["reach"])
 	var made := ImageTexture.create_from_image(_image)
 	_image = null
 	return made
@@ -369,13 +388,18 @@ func _turret(turret: Array, gun: Array) -> void:
 
 func _tracks(tracks: Array, right: float) -> void:
 	var up := float(tracks[2]) * _box.z
-	var from := (float(tracks[0]) - 0.5) * _box.x + up * 0.5
-	var to := (float(tracks[1]) - 0.5) * _box.x - up * 0.5
-	_wheel(from, right, up * 0.5, up * 0.5, PAINT["track"][1])
-	_wheel(to, right, up * 0.5, up * 0.5, PAINT["track"][1])
-	_fill([_spot(from, right, up), _spot(to, right, up), _spot(to, right, 0), _spot(from, right, 0)], PAINT["track"][1])
-	_line(_spot(from, right, up), _spot(to, right, up), 3.0, PAINT["track"][0])
-	var count := clampi(roundi((to - from) / (up * 0.85)), 3, 8)
+	var from := (float(tracks[0]) - 0.5) * _box.x
+	var to := (float(tracks[1]) - 0.5) * _box.x
+	var slope := (to - from) * 0.13       # it rises towards both ends
+	var around := [Vector2(from + slope, 0), Vector2(from, up * 0.55), Vector2(from + up * 0.2, up), Vector2(to - up * 0.2, up), Vector2(to, up * 0.55), Vector2(to - slope, 0)]
+	_fill(around.map(func(at): return _spot(at.x, right, at.y)), PAINT["track"][1])
+	for i in around.size():
+		var a: Vector2 = around[i]
+		var b: Vector2 = around[(i + 1) % around.size()]
+		_line(_spot(a.x, right, a.y), _spot(b.x, right, b.y), 5.0, PAINT["track"][0])
+	from += slope
+	to -= slope
+	var count := clampi(roundi((to - from) / (up * 1.05)), 3, 6)
 	for i in count + 1:
 		var x := lerpf(from, to, float(i) / count)
 		_wheel(x, right, up * 0.42, up * 0.36, PAINT["metal"][2])

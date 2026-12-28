@@ -519,14 +519,15 @@ func _refresh() -> void:
 	_drawing.by_keys = has_keys and not _in_list
 	_drawing.at = _at
 	_drawing.fill(view.picture_top if layer == "top" and view.picture_top != null else view.picture, here)
-	_note.visible = view.note != ""
+	# A vehicle without seats says so at its head, and once is enough.
+	_note.visible = view.note != "" and not (view.seats.is_empty() and view.note == look.say("note.unmanned"))
 	_note_text.text = view.note
 	_less.get_meta("sign").kind = "more" if short else "less"
 	_less.accessibility_name = look.say("head.more" if short else "head.less")
 	_fill_rows(men)
 	_none.visible = men.is_empty() or view.more > 0
 	_none.text = look.say("list.more", {count = view.more}) if view.more > 0 else look.say("list.nobody")
-	_scroll.visible = not short
+	_scroll.visible = not short and not view.seats.is_empty()
 	var some := not picked.is_empty()
 	_clear.visible = some
 	_clear.text = look.say("foot.clear")
@@ -621,7 +622,7 @@ func _name_of(id: Variant) -> String:
 func _fill_tabs() -> void:
 	var both := not _of("inside").is_empty() and not _of("top").is_empty()
 	_count.visible = not both
-	_count.text = look.say("head.count" if view.riders[1] > 0 else "head.crew", {men = view.riders[0], seats = view.riders[1]})
+	_count.text = look.say("head.count" if view.riders[1] > 0 else "head.unmanned" if view.seats.is_empty() else "head.crew", {men = view.riders[0], seats = view.riders[1]})
 	_tabs.visible = both
 	if not both:
 		return
@@ -680,7 +681,9 @@ func _fill_rows(men: Array) -> void:
 ## The line below the picture: about the man at whom the mouse or the keys are, or else what can be done.
 func _say_info() -> void:
 	var tone: Color = look.SOFT
-	if _at >= 0:
+	if view.seats.is_empty():
+		_info.text = ""
+	elif _at >= 0:
 		var s: Dictionary = view.seats[_at]
 		if s.man == null:
 			_info.text = s.place + "  ·  " + s.why if s.why != "" else look.say("info.free", {place = s.place})
@@ -713,13 +716,13 @@ func _fit() -> void:
 	var rows := ceili(maxi(_rows.size(), 1) / float(_grid.columns))
 	var list: float = rows * (look.px(32) + 5.0) - 5.0
 	# What has to be there in any case: head, line, note and foot.
-	_info.visible = true
+	_info.visible = not view.seats.is_empty()
 	var rest: float = PADDING * 2.0 + look.px(8) * 3.0
 	for w: Control in [_head, _bar, _info, _note, _outside, _foot]:
 		if w.visible:
 			rest += w.get_combined_minimum_size().y + look.px(8)
 	var left: float = room.y - rest
-	if short:
+	if not _scroll.visible:
 		list = 0.0
 	elif _none.visible:
 		list = (0.0 if _rows.is_empty() else list + 4.0) + _none.get_combined_minimum_size().y
@@ -728,7 +731,7 @@ func _fit() -> void:
 		var row_high: float = look.px(32) + 5.0
 		var least := minf(list, 3.0 * row_high - 5.0)
 		# On a small screen with large text the line about a man goes, because the reason stands beside the mouse as well.
-		if left - least < 90.0:
+		if left - least < 90.0 and _info.visible:
 			_info.visible = false
 			left += _info.get_combined_minimum_size().y + look.px(8)
 			least = minf(list, clampf(left - 90.0, 2.0 * row_high - 5.0, least))

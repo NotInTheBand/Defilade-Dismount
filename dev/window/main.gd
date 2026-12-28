@@ -125,6 +125,7 @@ static func vehicles() -> Dictionary:
 	all.pickup.out = [man(9, {state = "out"}), man(11, {state = "out"})]
 	all.empty = {id = 6, name = "Armoured car", picture = null, seats = benches(4, 0.2, 0.5)}
 	all.crowd = {id = 7, name = "A lorry from another mod with a very long name", picture = null, seats = seat_them(benches(40, 0.3, 0.6), 40)}
+	all.drone = {id = 9, name = "Land drone", picture = g, note = "note.unmanned", seats = []}
 	# Riders only on top, as on a tank.
 	all.deck = {id = 8, name = "Tank with men on it", picture = g, picture_top = g, seats = crew.call(["driver", "gunner"], 0.6) + seat_them(benches(6, 0.1, 0.3, "top", "Deck"), 4)}
 	# Seven vehicles, three of them selected. The window shows the second of those.

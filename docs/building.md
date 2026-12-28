@@ -43,6 +43,15 @@ For everybody who works on the mod. What players need is in the [README](../READ
 godot --headless --path dev/stand_in --script ../tests/whole.gd
 ```
 
+A released game says nothing about a mistake with something deleted, and may crash. `dev/rough/batter.gd` deletes vehicles and men, ends battles and presses buttons at random. `dev/tests/rough.gd` plays a few such battles in the editor's Godot, which names each mistake. After a change to the mod's code, play more of them in a released build:
+
+```
+bash dev/rough/run.sh <Godot editor> <Linux release template> 40
+bash dev/rough/run.sh <Godot editor> <Linux release template> speed
+```
+
+The second says how long the mod takes with 40 vehicles.
+
 What passes there isn't yet tried in Defilade.
 
 ## Tags in mod.json

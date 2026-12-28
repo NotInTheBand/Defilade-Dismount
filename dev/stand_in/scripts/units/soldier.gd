@@ -1,7 +1,7 @@
 extends CharacterBody3D
 # Made up. A man with a name, a job and perhaps a vehicle around him.
 
-class Brain extends RefCounted:
+class Brain extends Node:         # goes with him
 	var body
 	var suspended := false         # still climbing out: he hears nothing
 
@@ -29,6 +29,7 @@ var evac_job = null                  # carried as a wounded man
 func be(number: int, the_team: int) -> void:
 	team = the_team
 	brain.body = self
+	add_child(brain)
 	record.id = number + 1
 	record.first = FIRST[number % FIRST.size()]
 	record.last = LAST[number % LAST.size()]

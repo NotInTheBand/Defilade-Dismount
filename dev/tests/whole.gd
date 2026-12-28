@@ -32,6 +32,7 @@ func _initialize() -> void:
 		await _send_out()
 		await _several()
 		await _not_ours()
+		await _what_goes()
 		await _go()
 	quit(1 if bad else 0)
 
@@ -156,9 +157,43 @@ func _not_ours() -> void:
 	ok("a deleted truck closes it", mod._shown == null)
 
 
+# What can go in the middle of a battle.
+func _what_goes() -> void:
+	var truck = game.vehicle("TRUCK", 0, 3)
+	var command = game.command
+	command.selected_vehicles = [truck, truck]
+	await wait(0.3)
+	ok("chosen twice, it is still one vehicle", mod.chosen(game) == [truck] and mod.window.sheet.view.fleet.filter(func(one): return one.id == truck.get_instance_id()).size() == 1)
+	var sheet = mod.window.sheet
+	sheet.take_keys()
+	sheet._step(1)
+	command.choose(null)
+	mod._asked = true
+	mod._look(game, [])
+	sheet._mark()
+	ok("only the list is left, and the keys find no old seat", sheet._is_alone())
+	command.spectating = true
+	ok("a spectator gets no list", mod._fleet(game, []).is_empty())
+	command.spectating = false
+	command.choose(truck)
+	await wait(0.3)
+	command.free()
+	mod._asked = true
+	mod._look(game, mod.chosen(game))
+	mod._said({"do": "choose", "id": truck.get_instance_id()})
+	mod._said({"do": "everyone_out"})
+	await wait(0.3)
+	ok("without the game's part for orders nothing happens", truck.riders().size() == 3 and mod.chosen(game).is_empty())
+
+
 func _go() -> void:
+	var way = mod.parts["way"]
+	var letters: Array = api.battle_actions.values()
 	mod._mod_unload()
 	mod.free()
+	for letter in letters:
+		letter.call({"v": 1, "men": [1]})
+	ok("a letter that comes too late finds nobody", way._answers.is_empty())
 	await wait(0.1)
 	ok("nothing is left behind", root.get_children().filter(func(n): return n != game).is_empty())
 	game.free()

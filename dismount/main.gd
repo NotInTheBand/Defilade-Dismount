@@ -117,12 +117,21 @@ func _process(delta: float) -> void:
 # The vehicles the player has chosen in the game, or in which all the chosen men sit. Of several, those that carry people.
 func chosen(game) -> Array:
 	var command = game.command
-	if command == null or not is_instance_valid(command) or command.spectating:
+	if not _may_order(command):
 		return []
 	var some: Array = command.selected_vehicles if not command.selected_vehicles.is_empty() else _carriers(command.selected_men)
-	some = some.filter(func(v): return _is_ours(command, v))
+	var ours := []
+	for v in some:
+		if _is_ours(command, v) and not ours.has(v): # Another mod may choose one twice.
+			ours.append(v)
+	some = ours
 	var carry := some.filter(_carries)
 	return carry if not carry.is_empty() else some.slice(0, 1)
+
+
+# As a battle ends, the game's part for orders can be gone before the battle. A spectator sees nothing here.
+func _may_order(command) -> bool:
+	return is_instance_valid(command) and not command.spectating
 
 
 # What sits in other people's vehicles is not ours to tell.
@@ -147,6 +156,8 @@ func _carriers(men: Array) -> Array:
 
 # For the list: everything of the player's that can carry people, the chosen ones first.
 func _fleet(game, some: Array) -> Array:
+	if not _may_order(game.command):
+		return []
 	var rest: Array = game.vehicles.filter(func(v): return is_instance_valid(v) and not some.has(v) and _is_ours(game.command, v) and _carries(v))
 	return parts["aboard"].fleet(some.filter(_carries) + rest, some)
 
@@ -193,7 +204,7 @@ func toggle() -> void:
 		return
 	if not _open:
 		var some := chosen(game)
-		if some.is_empty() and (game.command == null or game.command.spectating or _fleet(game, []).is_empty()):
+		if some.is_empty() and _fleet(game, []).is_empty():
 			api.notify(say("main.none"), "info", 3.0)
 			return
 		_shut = false
@@ -222,7 +233,7 @@ func _said(message: Dictionary) -> void:
 		if some.has(v):
 			_shown = v
 			_asked = true
-		elif orders != null and is_instance_valid(v) and game.vehicles.has(v) and _is_ours(game.command, v):
+		elif orders != null and _may_order(game.command) and is_instance_valid(v) and game.vehicles.has(v) and _is_ours(game.command, v):
 			_next = v
 			why = orders.choose(v)
 	elif orders == null or not is_instance_valid(_shown) or not some.has(_shown):

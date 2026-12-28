@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node
 # Made up. Driver and gunner. In a window that only shows a battle nobody is named here.
 const Net := preload("res://scripts/core/net.gd")
 const Record := preload("res://scripts/units/service_record.gd")

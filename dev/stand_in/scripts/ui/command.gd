@@ -40,7 +40,8 @@ func unload_hull(v) -> bool:
 		return false
 	told.append(["everyone", v])
 	for man in v.bay.seated + v.bay.above:
-		v.lets_out(man)
+		if is_instance_valid(man):
+			v.lets_out(man)
 	return true
 
 # Those of the chosen men who sit in `v` get out and stay behind it.

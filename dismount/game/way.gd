@@ -39,6 +39,13 @@ func setup(the_api, _parts := {}) -> void:
 	api = the_api
 
 
+## The mod goes. A letter that is still on its way finds nobody.
+func let_go() -> void:
+	_answers.clear()
+	_waiting.clear()
+	api = null
+
+
 static func in_battle_process() -> bool:
 	return DisplayServer.get_name() == "headless"
 
@@ -88,7 +95,7 @@ func forget(men: Array) -> void:
 
 
 func tick(delta: float) -> void:
-	if _waiting.is_empty() or api.get_tree().paused:
+	if _waiting.is_empty() or api == null or api.get_tree().paused:
 		return
 	var battle := _battle()
 	var on := []

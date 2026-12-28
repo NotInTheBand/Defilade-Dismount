@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node
 # Made up.
 enum State { GROUNDED, HOVER, LANDING, CRASHING, ROPING }
 var state := State.GROUNDED

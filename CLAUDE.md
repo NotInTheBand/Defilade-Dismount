@@ -18,6 +18,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 - `dismount/`: the mod, exactly as players copy it into `mods`. The folder's name has to match the `id` in `mod.json`, and DefiladeSE keeps the player's settings under it, so don't change it.
 - `dev/check.py`: every check. Run it before pushing.
+- `dev/rough/`: plays random, rough battles in a released build, where a mistake with something deleted can crash the game (it did once, 28 December 2026). Run it after changes to the mod's code; `docs/building.md` says how.
 - `dev/stand_in/`: the made-up game. When a part starts to use something new of the game, add the name there, with our own simple behaviour.
 - `pack.py`: makes the zip in `build/`, which isn't committed. `README-players.txt` becomes `README.txt` in it.
 

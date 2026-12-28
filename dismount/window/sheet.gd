@@ -874,6 +874,8 @@ func _show_tip() -> void:
 
 ## Only what depends on where the mouse or the keys are, so that moving the mouse builds nothing.
 func _mark() -> void:
+	if view.is_empty() or _is_alone(): # No seats, and the rows are still those of the vehicle before.
+		return
 	_drawing.by_keys = has_keys and not _in_list
 	_drawing.at = _at
 	_drawing.queue_redraw()

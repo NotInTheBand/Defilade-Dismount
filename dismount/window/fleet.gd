@@ -142,8 +142,10 @@ func mark() -> void:
 
 ## Scrolls to the vehicle whose seats are shown, once the list has its size.
 func show_it() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 2:
+		if not is_inside_tree(): # Another text size, and the list is built anew.
+			return
+		await get_tree().process_frame
 	if is_inside_tree() and _rows.has(shown) and is_visible_in_tree():
 		_scroll.ensure_control_visible(_rows[shown])
 

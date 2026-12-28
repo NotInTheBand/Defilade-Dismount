@@ -26,6 +26,7 @@ func be(the_kind: String, the_team: int) -> void:
 	team = the_team
 	if the_kind == "HIND":
 		heli = Helicopter.new()
+		add_child(heli)
 	bay = Bay.new()
 	bay.vehicle = self
 	if the_kind == "TANK":
@@ -33,6 +34,7 @@ func be(the_kind: String, the_team: int) -> void:
 		for i in 6:
 			bay.places.append({"at": Vector3(-0.3 if i % 2 == 0 else 0.3, 0.55, 0.15 + 0.12 * floori(i / 2.0))})
 	add_child(bay)
+	add_child(crew)
 
 func ride_xf() -> Transform3D:
 	return global_transform

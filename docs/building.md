@@ -45,6 +45,14 @@ godot --headless --path dev/stand_in --script ../tests/whole.gd
 
 What passes there isn't yet tried in Defilade.
 
+## Tags in mod.json
+
+A tag says what was tried, never what is hoped.
+
+- `battle_process` is for DefiladeSE 1.3.0 and newer. `"works"` goes in after a solo battle in the real game went well both in one program and in two. Until then the line is missing, DefiladeSE keeps solo battles in one program, and it tells the player that Dismount is why. Both ways worked outside the real game (28 December 2026).
+- `lobby_mods` is for the mod manager. It has no word yet for a mod like this one, which nobody else needs, but which also gives orders. `"visual"` says that only the picture changes. So the line is missing.
+- The mod doesn't ask whether a match is online, because it does the same there. `way.gd` only asks DefiladeSE where the battle is worked out.
+
 ## Vehicles without a painted drawing
 
 `game/plain.gd` draws every vehicle in code, in the same view, from a few numbers in `looks.json`. Its top says what they mean. So a vehicle of another mod, or a new one, gets a plain drawing with a seat for everybody. A painted one in `vehicles/` always goes first, unless it has too few seats. `name` in `looks.json` is what the window calls the vehicle, and `inside` and `top` choose the word for the places there (`place.` in `text/en.json`).

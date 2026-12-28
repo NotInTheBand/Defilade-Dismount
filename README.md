@@ -4,7 +4,7 @@
 
 **See who sits where in your vehicles, and get them out one by one or all at once.** A mod for the Steam game Defilade.
 
-> **In the making.** There is no download yet, and nothing here has been tried in the real game so far. This page describes what version 0.1.0 is built to do.
+> **In the making.** There is no download yet, and On 28 December 2026 it ran in the real game in two solo skirmishes that played by themselves, one with the battle in one program and one in two. Men got out one by one, by twos while driving, and all at once from a Stryker, a Leopard and a Black Hawk, and the crews stayed. A match with others hasn't been tried. This page describes what version 0.1.0 is built to do.
 
 Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the arrow beside a man to get him out, pick several and get those out, or let everybody out with one button.
 

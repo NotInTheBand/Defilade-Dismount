@@ -159,6 +159,16 @@ func _run() -> void:
 	window.show_vehicle(all.pickup)
 	window.show_vehicle(empty_deck)
 	ok(window.layer == "top", "also when nobody sits there")
+	var early: Dictionary = all.deck.duplicate(true)
+	early.id = 89
+	early.picture = null
+	early.picture_top = null
+	window.show_vehicle(early)
+	early = early.duplicate(true)
+	early.picture = all.deck.picture
+	early.picture_top = all.deck.picture_top
+	window.show_vehicle(early)
+	ok(window.layer == "top", "and when the pictures come later than the men")
 
 	# Everybody or nobody
 	window.show_vehicle(all.together)

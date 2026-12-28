@@ -36,7 +36,11 @@ Using it
 
 What was tried
 --------------
-- Nothing in the real game yet, and no match with others.
+- The real game, 28 December 2026: two solo skirmishes that played by
+  themselves, one with the battle in one program and one in two. Men got out
+  one by one, by twos while driving, and all at once from a Stryker, a Leopard
+  and a Black Hawk, and the crews stayed.
+- No match with others yet.
 
 
 Good to know

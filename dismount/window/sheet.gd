@@ -140,9 +140,12 @@ func show_vehicle(new_view: Dictionary) -> void:
 	var clean := _clean(new_view)
 	if clean == view and visible:
 		return
-	if not is_same(clean.id, view.get("id")):
+	var other: bool = not is_same(clean.id, view.get("id"))
+	if other:
 		picked.clear()
 		_at = -1
+	# The pictures of a painting come a moment later. Only with them it's known whether there are two layers.
+	if other or view.get("picture") == null and clean.picture != null:
 		layer = "inside"
 		# Where all riders sit on top, or only could sit there, that is what the player wants to see. The crew doesn't count.
 		for only_men: bool in [false, true]:

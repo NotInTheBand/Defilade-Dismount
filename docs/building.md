@@ -7,7 +7,7 @@ For everybody who works on the mod. What players need is in the [README](../READ
 | File in `dismount/` | What it does |
 |---|---|
 | `main.gd` | Connects the parts. Finds the chosen vehicle, asks who is aboard about 5 times a second, hands that to the window, passes on what was pressed. |
-| `game/aboard.gd` | `read(v)` says who sits where, as plain data. `men(v, ids)` finds the men behind the numbers in it. |
+| `game/aboard.gd` | `fleet(vehicles, chosen)` lists all that carry people, for swapping and for the list. `read(v)` says who sits where, as plain data. `men(v, ids)` finds the men behind the numbers in it. |
 | `game/plain.gd` | A plain drawing for a vehicle without one of its own. |
 | `game/orders.gd` | Gives the orders: `out`, `everyone`, `stay`, `back_in`, `land`, `choose`, `look_at`. Each returns `""` or the key of a sentence that says why not. |
 | `game/way.gd` | Which way an order goes, depending on where the battle is worked out. |

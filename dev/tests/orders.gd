@@ -76,6 +76,8 @@ func _initialize() -> void:
 		helicopter()
 		things_vanish()
 		another_vehicle()
+		how_they_get_out()
+		learns()
 		pause()
 	game.free()
 	quit(1 if bad else 0)
@@ -338,6 +340,93 @@ func another_vehicle() -> void:
 	command.refuses = false
 	other.dead = true
 	ok("not a lost one", orders.choose(other) == "why.vehicle_gone" and orders.look_at(null) == "why.vehicle_gone")
+
+
+func how_they_get_out() -> void:
+	var v = begin()
+	ok("one at a time", orders.exits(v) == {"how": "each", "why": ""})
+	var cart = game.vehicle("CART", 0, 3)
+	var how: Dictionary = orders.exits(cart)
+	var men: Array = cart.riders()
+	if Net.guest:
+		ok("a small one all at once, with the reason", how == {"how": "together", "why": "why.small"}
+				and orders.why_not(cart, men[0]) == "why.small" and orders.out(cart, [men[0]]) == "why.small")
+		ok("everybody can", orders.why_not_all(cart) == "")
+		way.now_is = "battle"
+	ok("or one at a time where we reach the battle", orders.exits(cart)["how"] == "each")
+	way.now_is = "asked" if Net.guest else "here"
+	var heli = game.vehicle("HIND", 0, 3)
+	ok("a helicopter: %s" % orders.exits(heli)["how"], orders.exits(heli)["how"] == ("together" if Net.guest else "each"))
+	heli.heli.state = 1
+	ok("in the air together", orders.exits(heli) == {"how": "together", "why": "why.air"})
+	cart.bay.seats = 0
+	ok("one without seats", orders.exits(cart) == {"how": "nobody", "why": "why.no_riders"})
+	orders._cover_rule = false
+	ok("the game's rule is gone", orders.exits(v) == ({"how": "unknown", "why": "why.not_sure"} if Net.guest else {"how": "each", "why": ""}))
+	ok("one is still offered", orders.why_not(v, v.riders()[0]) == "")
+	orders._off["out"] = true
+	ok("the order is gone", orders.exits(v) == {"how": "together", "why": "why.update"} and orders.why_not(v, v.riders()[0]) == "why.update")
+
+
+# Others get out though we sent one, or he doesn't.
+func learns() -> void:
+	for wrong in ["others", "nobody"]:
+		var v = begin("APC", 9)
+		var tank = game.vehicle("TANK", 0, 0, 3)
+		var others := func():
+			for man in v.riders():
+				v.lets_out(man)
+		for turn in 2:
+			ok("%s, order %d is offered" % [wrong, turn + 1], orders.exits(v)["how"] == "each")
+			var inside: Array = v.riders()
+			if wrong == "others":
+				orders.out(v, [inside[0]])
+				others.call()
+				pass_time(12.0)
+				for man in inside.slice(4):      # some climb in again by themselves
+					v.takes(man)
+			else:
+				game.command.refuses = true
+				v.bay.door = 1000.0
+				orders.out(v, [inside[0]])
+				game.command.refuses = false
+				if orders.is_leaving(v, inside[0]):
+					pass_time(40.0)
+				v.bay.queue.clear()
+				orders._leaving.clear()
+				pass_time(4.0)
+		ok("%s: then all at once: %s" % [wrong, orders.exits(v)], orders.exits(v) == {"how": "together", "why": "why.learned"})
+		ok("said once: %s" % [heard], heard.count("news.learned") == 1)
+		ok("another kind isn't touched", orders.exits(tank)["how"] == "each")
+	# What isn't a fault
+	var v = begin("APC", 8)
+	for turn in 3:
+		var men: Array = v.riders()
+		orders.out(v, [men[0]])
+		pass_time(0.2)
+		if turn == 0:
+			orders.everyone(v)
+			pass_time(12.0)
+			for man in men:
+				v.takes(man)
+		elif turn == 1:
+			for man in men.slice(1):
+				man.brain.set_meta(&"his_ms", 99)
+				v.lets_out(man)
+			pass_time(12.0)
+			for man in men:
+				v.takes(man)
+		else:
+			for man in men.slice(1):
+				man.dead = true
+			pass_time(12.0)
+	ok("other orders and losses don't count: %s" % [orders._strikes], orders._strikes.is_empty())
+	v = begin("APC", 8)
+	for turn in 2:
+		orders._strikes[orders._sort(v)] = 1
+		orders.out(v, [v.riders()[0]])
+		pass_time(8.0)
+	ok("one that works wipes the slate", orders._strikes.is_empty())
 
 
 func pause() -> void:

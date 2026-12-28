@@ -25,7 +25,8 @@ const NEEDS := {
 }
 
 const MOST := 64          # men in one order
-const PATIENCE := 5.0     # seconds until the first man has to be out, or the game is asked instead. A pause doesn't count
+const PATIENCE := 25.0    # seconds until the first man has to be out, or the game is asked instead. A pause doesn't count.
+                          # Men need 7 seconds to get out of a helicopter, and big battles run slower than the clock.
 
 var api
 var _net                  # the game's script about the connection

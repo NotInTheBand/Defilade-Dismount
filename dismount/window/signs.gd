@@ -125,6 +125,18 @@ static func draw(on: CanvasItem, kind: String, r: Rect2, colour: Color) -> void:
 		"close":
 			line.call([Vector2(0.18, 0.18), Vector2(0.82, 0.82)])
 			line.call([Vector2(0.82, 0.18), Vector2(0.18, 0.82)])
+		"back":
+			line.call([Vector2(0.68, 0.16), Vector2(0.34, 0.5), Vector2(0.68, 0.84)], 1.3)
+		"next":
+			line.call([Vector2(0.32, 0.16), Vector2(0.66, 0.5), Vector2(0.32, 0.84)], 1.3)
+		"selected":
+			# The corners of a frame, as around something that is selected.
+			for x: float in [0.08, 0.92]:
+				for y: float in [0.08, 0.92]:
+					line.call([Vector2(lerpf(x, 0.5, 0.62), y), Vector2(x, y), Vector2(x, lerpf(y, 0.5, 0.62))], 1.2)
+			disc.call(0.5, 0.5, 0.13)
+		"nothing":
+			pass
 		"less":
 			line.call([Vector2(0.16, 0.36), Vector2(0.5, 0.68), Vector2(0.84, 0.36)])
 		"more":

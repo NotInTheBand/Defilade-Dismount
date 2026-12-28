@@ -142,6 +142,10 @@ func _draw() -> void:
 	for i in seats.size():
 		if seats[i][1].man == null:
 			draw_circle(_spots[i], _side * 0.2, Color(0, 0, 0, 0.55), true, -1, true)
+			# Nobody can sit there any more, or not everybody may.
+			if seats[i][1].get("why", "") != "" and seats[i][1].part == "crew":
+				signs.draw(self, "dead", Rect2(_spots[i] - Vector2.ONE * _side * 0.28, Vector2.ONE * _side * 0.56), look.WARN)
+				continue
 			draw_arc(_spots[i], _side * 0.2, 0, TAU, 20, look.INK if seats[i][0] == at else look.SOFT, 1.4, true)
 	for i in seats.size():
 		if seats[i][1].man != null and seats[i][0] != at:

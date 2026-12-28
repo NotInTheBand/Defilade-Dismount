@@ -12,6 +12,7 @@ const STATES := ["fine", "wounded", "dead", "leaving", "entering"]
 const PARTS := ["crew", "inside", "top"]
 ## So many seats are shown at most. No vehicle has that many, but a mod may say so.
 const MOST := 64
+const MOST_VEHICLES := 200
 
 var look: RefCounted
 var signs: GDScript
@@ -20,6 +21,9 @@ var layer := "inside"
 var picked := {}                  # id of a man -> true
 ## The window without its list, for small screens and for players who know their vehicles.
 var short := false
+## Whether the list of all vehicles is open, and whether it begins with the fullest one instead of with A.
+var listed := false
+var by_men := false
 ## The lower left corner of the window, as parts of the screen. INF as long as the player hasn't moved it.
 var corner := Vector2.INF
 ## Room that the game's own card needs at the side, and its bar for squads at the foot, for a screen 900 high.
@@ -46,6 +50,13 @@ var _note_text: Label
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _none: Label
+var _bar: HBoxContainer
+var _steps: HBoxContainer
+var _index: Label
+var _all_button: Button
+var _fleet: PanelContainer
+var _is_over := false             # the list lies on the window
+var _in_list := false             # the keys are in the list of vehicles
 var _main: Button
 var _clear: Button
 var _less: Button
@@ -57,7 +68,7 @@ var _held := Vector2.INF
 var _rest: LineEdit
 
 
-## `parts`: the scripts `look`, `signs`, `drawing` and `seat_row`, compiled by whoever loads us.
+## `parts`: the scripts `look`, `signs`, `drawing`, `seat_row` and `fleet`, compiled by whoever loads us.
 func set_up(parts: Dictionary, words: Dictionary) -> void:
 	_parts = parts
 	look = parts.look.new()
@@ -87,6 +98,9 @@ func follow(wishes: Dictionary) -> void:
 		_pane.queue_free()
 		remove_child(_pane)
 		_pane = null
+		_fleet.queue_free()
+		remove_child(_fleet)
+		_fleet = null
 	if not view.is_empty():
 		_refresh()
 
@@ -105,7 +119,7 @@ func close() -> void:
 
 ## Whether a point of the screen is on the window, for whoever has to keep a click or the wheel from the game.
 func covers(point: Vector2) -> bool:
-	return visible and _pane != null and _pane.get_global_rect().has_point(point)
+	return visible and _pane != null and [_pane, _fleet].any(func(p: Control) -> bool: return p.visible and p.get_global_rect().has_point(point))
 
 
 func show_vehicle(new_view: Dictionary) -> void:
@@ -146,6 +160,12 @@ func _clean(v: Dictionary) -> Dictionary:
 	made.everyone = look.plain(look.say(str(v.get("everyone", ""))), 160)
 	made.everyone_says = str(v.get("everyone_says", ""))
 	made.can_land = bool(v.get("can_land", false))
+	made.fleet = []
+	for f: Dictionary in v.get("fleet", []).slice(0, MOST_VEHICLES):
+		made.fleet.append({id = f.get("id"), name = look.plain(f.get("name", ""), 60), men = maxi(int(f.get("men", 0)), 0), seats = maxi(int(f.get("seats", 0)), 0), chosen = bool(f.get("chosen", false))})
+		# Only the list tells two of a kind apart.
+		if is_same(f.get("id"), made.id):
+			made.name = made.fleet.back().name
 	made.more = maxi(int(v.get("more", 0)), 0)
 	made.out = []
 	for m: Dictionary in v.get("out", []).slice(0, MOST):
@@ -155,7 +175,7 @@ func _clean(v: Dictionary) -> Dictionary:
 		var part := str(s.get("part", "inside"))
 		var at: Variant = s.get("at")
 		var number := int(s.get("n", 0))
-		var one := {place = look.plain(look.say(str(s.get("place", ""))) + (" %d" % number if number > 0 else ""), 40), part = part if part in PARTS else "inside", man = null,
+		var one := {place = look.plain(look.say(str(s.get("place", ""))) + (" %d" % number if number > 0 else ""), 40), part = part if part in PARTS else "inside", man = null, why = look.plain(look.say(str(s.get("why", ""))), 160),
 			at = at.clamp(Vector2.ZERO, Vector2.ONE) if at is Vector2 and at.is_finite() else Vector2(0.5, 0.5)}
 		if s.get("man") is Dictionary:
 			var m: Dictionary = s.man
@@ -206,6 +226,16 @@ func _able() -> Array:
 	return view.seats.filter(func(s: Dictionary) -> bool: return s.man != null and s.man.can_leave).map(func(s: Dictionary) -> Variant: return s.man.id)
 
 
+## The vehicles that are selected in the game, in its order.
+func _selected() -> Array:
+	return view.fleet.filter(func(v: Dictionary) -> bool: return v.chosen)
+
+
+## Nothing is selected, so there is only the list.
+func _is_alone() -> bool:
+	return is_same(view.get("id"), 0) and view.seats.is_empty()
+
+
 # --- Building ----------------------------------------------------------------------------------------------
 
 func _build() -> void:
@@ -225,6 +255,8 @@ func _build() -> void:
 	_pane.add_child(all)
 	_head = _build_head()
 	all.add_child(_head)
+	_bar = _build_bar()
+	all.add_child(_bar)
 	_drawing = _parts.drawing.new()
 	_drawing.look = look
 	_drawing.signs = signs
@@ -290,6 +322,7 @@ func _build() -> void:
 	foot.add_child(_main)
 	for b: Button in [_clear, _land, _main]:
 		b.custom_minimum_size.y = look.px(38)
+	_build_fleet()
 
 
 func _build_head() -> Control:
@@ -307,7 +340,7 @@ func _build_head() -> Control:
 	head.add_child(_count)
 	_less = _small("less", func() -> void:
 		short = not short
-		said.emit({do = "shape", short = short})
+		said.emit(_shape())
 		_refresh())
 	head.add_child(_less)
 	var end := _small("close", func() -> void: said.emit({do = "close"}))
@@ -322,22 +355,52 @@ func _wide_as_its_words(b: Button) -> void:
 
 
 func _small(kind: String, press: Callable) -> Button:
-	var made: Button = look.button("")
-	made.custom_minimum_size = Vector2.ONE * look.px(28)
-	var sign: Control = signs.Sign.new()
-	sign.signs = signs
-	sign.kind = kind
-	sign.colour = look.INK
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in [SIDE_LEFT, SIDE_TOP]:
-		sign.set_offset(side, look.px(8))
-	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
-		sign.set_offset(side, -look.px(8))
-	made.add_child(sign)
-	made.set_meta("sign", sign)
+	var made: Button = look.sign_button(signs, kind)
 	made.pressed.connect(press)
 	return made
+
+
+## Which of the selected vehicles this is, with the way to the others, and the way to all of them.
+func _build_bar() -> HBoxContainer:
+	var bar: HBoxContainer = look.row(look.px(6))
+	_steps = look.row(look.px(6))
+	bar.add_child(_steps)
+	for by: int in [-1, 1]:
+		var b := _small("back" if by < 0 else "next", _next_vehicle.bind(by))
+		b.accessibility_name = look.say("fleet.back" if by < 0 else "fleet.next")
+		_steps.add_child(b)
+	_index = look.label("", 14, look.INK, 560)
+	_index.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_index.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_steps.add_child(_index)
+	_steps.move_child(_index, 1)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(gap)
+	_all_button = look.button("", false, 13)
+	_wide_as_its_words(_all_button)
+	_all_button.custom_minimum_size.y = look.px(28)
+	_all_button.pressed.connect(func() -> void: _open_list(not listed))
+	bar.add_child(_all_button)
+	return bar
+
+
+func _build_fleet() -> void:
+	_fleet = _parts.fleet.new()
+	_fleet.set_up(look, signs)
+	_fleet.by_men = by_men
+	_fleet.chosen.connect(_go_to)
+	_fleet.dragged.connect(func(e: InputEvent) -> void:
+		if _is_alone():
+			_drag(e))
+	_fleet.closed.connect(func() -> void:
+		if _is_alone(): said.emit({do = "close"})
+		else: _open_list(false))
+	_fleet.sorted.connect(func(men: bool) -> void:
+		by_men = men
+		said.emit(_shape()))
+	add_child(_fleet)
 
 
 # --- Showing -----------------------------------------------------------------------------------------------
@@ -347,12 +410,17 @@ func _refresh() -> void:
 		return
 	if _pane == null:
 		_build()
+	_show_fleet()
+	_pane.visible = not _is_alone()
+	if _is_alone():
+		_fit()
+		return
 	var here := _of(layer)
 	var men := _men(layer)
 	_title.text = view.name
 	_fill_tabs()
 	_drawing.picked = picked
-	_drawing.by_keys = has_keys
+	_drawing.by_keys = has_keys and not _in_list
 	_drawing.at = _at
 	_drawing.fill(view.picture_top if layer == "top" and view.picture_top != null else view.picture, here)
 	_note.visible = view.note != ""
@@ -387,6 +455,57 @@ func _refresh() -> void:
 	_fit()
 
 
+func _shape() -> Dictionary:
+	return {do = "shape", short = short, list = listed, by_men = by_men}
+
+
+func _show_fleet() -> void:
+	var selected := _selected()
+	_bar.visible = view.fleet.size() > 1
+	_steps.visible = selected.size() > 1
+	var n := _place_among(selected)
+	_index.text = look.say("fleet.index", {at = n + 1, count = selected.size()}) if n >= 0 else look.say("fleet.selected", {count = selected.size()})
+	_all_button.text = look.say("fleet.hide" if listed else "fleet.all", {count = view.fleet.size()})
+	if has_keys:
+		_index.text += "  [V]"
+		_all_button.text += "  [L]"
+	_fleet.visible = _is_alone() or (listed and _bar.visible)
+	if not _fleet.visible:
+		_in_list = false
+	_fleet.at = _fleet.at if _in_list else null
+	_fleet.fill(view.fleet, view.id)
+
+
+func _place_among(vehicles: Array) -> int:
+	for i in vehicles.size():
+		if is_same(vehicles[i].id, view.id):
+			return i
+	return -1
+
+
+func _next_vehicle(by: int) -> void:
+	var selected := _selected()
+	if selected.size() > 1 or (selected.size() == 1 and _place_among(selected) < 0):
+		var n := _place_among(selected)
+		_go_to(selected[posmod(n + by, selected.size()) if n >= 0 else 0].id)
+
+
+func _open_list(open: bool) -> void:
+	listed = open
+	said.emit(_shape())
+	_refresh()
+
+
+## Another vehicle. One that is selected is only shown, any other is selected in the game first. The next view brings it.
+func _go_to(id: Variant) -> void:
+	var over := _is_over
+	for v in view.fleet:
+		if is_same(v.id, id) and not is_same(id, view.id):
+			said.emit({do = "show" if v.chosen else "choose", id = id})
+	if over:
+		_open_list(false)
+
+
 func _name_of(id: Variant) -> String:
 	for s in view.seats:
 		if s.man != null and is_same(s.man.id, id):
@@ -413,14 +532,7 @@ func _fill_tabs() -> void:
 		var which: String = b.get_meta("which")
 		var on := which == layer
 		b.text = look.say("layer." + which, {men = _riders(which, true), seats = _riders(which, false)})
-		for x in [["normal", 0.0], ["hover", 0.08], ["pressed", 0.12]]:
-			var s: StyleBoxFlat = look.box(Color(look.ACCENT, 0.2 + x[1]) if on else Color(1, 1, 1, 0.05 + x[1]), 9, 3)
-			s.set_border_width_all(1)
-			s.border_color = look.LINE if not on else look.ACCENT
-			# The one that is shown has a thick lower edge, so nobody has to tell it by its colour.
-			if on:
-				s.border_width_bottom = 3
-			b.add_theme_stylebox_override(x[0], s)
+		look.tab(b, on)
 
 
 func turn_to(which: String) -> void:
@@ -457,7 +569,7 @@ func _fill_rows(men: Array) -> void:
 			_rows[i] = made
 		if _rows[i].get_index() != n:
 			_grid.move_child(_rows[i], n)
-		_rows[i].fill(men[n][1], picked.has(men[n][1].man.id), i == _at, has_keys)
+		_rows[i].fill(men[n][1], picked.has(men[n][1].man.id), i == _at, has_keys and not _in_list)
 
 
 ## The line below the picture: about the man at whom the mouse or the keys are, or else what can be done.
@@ -466,7 +578,7 @@ func _say_info() -> void:
 	if _at >= 0:
 		var s: Dictionary = view.seats[_at]
 		if s.man == null:
-			_info.text = look.say("info.free", {place = s.place})
+			_info.text = s.place + "  ·  " + s.why if s.why != "" else look.say("info.free", {place = s.place})
 		else:
 			var text: String = look.say("info.man", {name = s.man.name, job = look.say("job." + s.man.job), place = s.place})
 			if s.man.state != "fine":
@@ -496,7 +608,7 @@ func _fit() -> void:
 	var list: float = rows * (look.px(32) + 5.0) - 5.0
 	# What has to be there in any case: head, line, note and foot.
 	var rest: float = PADDING * 2.0 + look.px(8) * 3.0
-	for w: Control in [_head, _info, _note, _outside, _foot]:
+	for w: Control in [_head, _bar, _info, _note, _outside, _foot]:
 		if w.visible:
 			rest += w.get_combined_minimum_size().y + look.px(8)
 	var left: float = room.y - rest
@@ -517,12 +629,36 @@ func _fit() -> void:
 
 
 func _put() -> void:
-	if _pane == null:
+	if _pane == null or view.is_empty():
 		return
-	var high := _pane.get_combined_minimum_size()
+	var narrow := minf(296.0 * clampf(look.big, 1.0, 1.5), size.x - 16.0)
+	var alone := _is_alone()
+	var high := _pane.get_combined_minimum_size() if not alone else Vector2(narrow, clampf(_fleet.wish(), 0.0, size.y - 16.0))
 	var foot := Vector2(size.x - keep.x - high.x if right else keep.x, size.y - keep.y) if not corner.is_finite() else corner * size
-	_pane.size = high
-	_pane.position = (foot - Vector2(0, high.y)).clamp(Vector2(8, 8), (size - high - Vector2(8, 8)).max(Vector2(8, 8))).round()
+	var lead := _lead()
+	lead.size = high
+	lead.position = (foot - Vector2(0, high.y)).clamp(Vector2(8, 8), (size - high - Vector2(8, 8)).max(Vector2(8, 8))).round()
+	_is_over = false
+	if alone or not _fleet.visible:
+		return
+	# The list stands beside the window, with its foot on the same line: away from the edge the window belongs to if there is
+	# room, otherwise on the other side. On a small screen it lies on the window, and goes once a vehicle was pressed.
+	var after := _pane.position.x + high.x + 6.0
+	var before := _pane.position.x - narrow - 6.0
+	var fits := [after + narrow <= size.x - 8.0, before >= 8.0]
+	_is_over = not fits[0] and not fits[1]
+	var tall := clampf(_fleet.wish(), minf(high.y, 200.0), high.y if _is_over else maxf(high.y, minf(420.0 * look.big, size.y - 16.0)))
+	if _is_over:
+		narrow = high.x
+		tall = high.y
+	_fleet.size = Vector2(narrow, tall)
+	var x: float = _pane.position.x if _is_over else after if fits[0] and not (right and fits[1]) else before
+	_fleet.position = Vector2(x, maxf(_pane.position.y + high.y - tall, 8.0)).round()
+
+
+## What the player drags: the window, or the list while that is alone.
+func _lead() -> Control:
+	return _fleet if _is_alone() else _pane
 
 
 func _drag(event: InputEvent) -> void:
@@ -530,13 +666,13 @@ func _drag(event: InputEvent) -> void:
 		if event.double_click:
 			corner = Vector2.INF
 			_put()
-		_held = _pane.get_global_mouse_position() - _pane.position if event.pressed and not event.double_click else Vector2.INF
+		_held = get_global_mouse_position() - _lead().position if event.pressed and not event.double_click else Vector2.INF
 		if not event.pressed:
 			said.emit({do = "moved", corner = corner})
 	elif event is InputEventMouseMotion and _held.is_finite():
-		var to := _pane.get_global_mouse_position() - _held
-		to = to.clamp(Vector2(8, 8), (size - _pane.size - Vector2(8, 8)).max(Vector2(8, 8)))
-		corner = (to + Vector2(0, _pane.size.y)) / size
+		var to := get_global_mouse_position() - _held
+		to = to.clamp(Vector2(8, 8), (size - _lead().size - Vector2(8, 8)).max(Vector2(8, 8)))
+		corner = (to + Vector2(0, _lead().size.y)) / size
 		_put()
 
 
@@ -551,12 +687,12 @@ func _point(seat: int) -> void:
 
 ## Only what depends on where the mouse or the keys are, so that moving the mouse builds nothing.
 func _mark() -> void:
-	_drawing.by_keys = has_keys
+	_drawing.by_keys = has_keys and not _in_list
 	_drawing.at = _at
 	_drawing.queue_redraw()
 	for i in _rows:
 		var man: Dictionary = view.seats[i].man
-		_rows[i].fill(view.seats[i], picked.has(man.id), i == _at, has_keys)
+		_rows[i].fill(view.seats[i], picked.has(man.id), i == _at, has_keys and not _in_list)
 	_say_info()
 	if has_keys and _rows.has(_at):
 		_scroll.ensure_control_visible(_rows[_at])
@@ -592,18 +728,33 @@ func take_keys() -> void:
 	_rest.focus_mode = Control.FOCUS_ALL
 	_rest.grab_focus()
 	said.emit({do = "keys", on = true})
-	_step(1 if _at < 0 else 0)
+	if _is_alone():
+		_enter_list()
+	else:
+		_step(1 if _at < 0 else 0)
+		_show_fleet()
 
 
 func give_keys_back() -> void:
 	if not has_keys:
 		return
 	has_keys = false
+	_in_list = false
 	_at = -1
 	_rest.release_focus()
 	_rest.focus_mode = Control.FOCUS_NONE
 	said.emit({do = "keys", on = false})
 	if _pane != null and not view.is_empty():
+		_show_fleet()
+		_mark()
+
+
+func _enter_list() -> void:
+	_in_list = true
+	if not listed and not _is_alone():
+		_open_list(true)
+	_fleet.step(0)
+	if not _is_alone():
 		_mark()
 
 
@@ -636,6 +787,10 @@ func _input(event: InputEvent) -> void:
 		return
 	var ours := true
 	var down: bool = event.pressed
+	if _in_list or _is_alone():
+		_input_list(event)
+		get_viewport().set_input_as_handled()
+		return
 	match event.keycode:
 		KEY_TAB:
 			if down: _step(-1 if event.shift_pressed else 1)
@@ -660,9 +815,37 @@ func _input(event: InputEvent) -> void:
 			if down and not event.echo:
 				turn_to("top" if layer == "inside" else "inside")
 				_step(1)
+		KEY_V:
+			if down and not event.echo: _next_vehicle(-1 if event.shift_pressed else 1)
+		KEY_L:
+			if down and not event.echo and view.fleet.size() > 1: _enter_list()
 		KEY_ESCAPE:
 			if down and not event.echo: give_keys_back()
 		_:
 			ours = false
 	if ours:
 		get_viewport().set_input_as_handled()
+
+
+## The keys while they are in the list of vehicles.
+func _input_list(event: InputEventKey) -> void:
+	if not event.pressed:
+		return
+	match event.keycode:
+		KEY_DOWN, KEY_RIGHT:
+			_fleet.step(1)
+		KEY_UP, KEY_LEFT:
+			_fleet.step(-1)
+		KEY_TAB:
+			_fleet.step(-1 if event.shift_pressed else 1)
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			if not event.echo and _fleet.at != null:
+				_go_to(_fleet.at)
+		KEY_ESCAPE, KEY_L:
+			if event.echo:
+				return
+			if _is_alone():
+				give_keys_back()
+			else:
+				_in_list = false
+				_open_list(false)

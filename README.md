@@ -14,7 +14,8 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 
 ## What it does
 
-- **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. There are 34. A vehicle that another mod adds gets a plain drawing with its seats.
+- **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. There are 34.
+- **Ready for modpacks.** A vehicle that another mod adds or rebuilds gets a seat plan with as many seats as it has in that moment. Names, exits and orders work the same there. So far this was tried outside the game only.
 - **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
 - **You see beforehand who can get out.** The window asks the running game each time, also for whether a vehicle lets out single men or only everybody.

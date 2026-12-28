@@ -8,7 +8,7 @@ For everybody who works on the mod. What players need is in the [README](../READ
 |---|---|
 | `main.gd` | Connects the parts. Finds the chosen vehicle, asks who is aboard about 5 times a second, hands that to the window, passes on what was pressed. |
 | `game/aboard.gd` | `fleet(vehicles, chosen)` lists all that carry people, for swapping and for the list. `read(v)` says who sits where, as plain data. `men(v, ids)` finds the men behind the numbers in it. |
-| `game/plain.gd` | A plain drawing for a vehicle without one of its own. |
+| `game/plain.gd` | A drawing for a vehicle without a painting, and the seat plan for vehicles of other mods. |
 | `game/orders.gd` | Gives the orders: `out`, `everyone`, `stay`, `back_in`, `land`, `choose`, `look_at`. `exits` says how men get out of a vehicle now, worked out anew each time, and stops offering single exits where they failed twice in a row. Each order returns `""` or the key of a sentence that says why not. |
 | `game/way.gd` | Which way an order goes, depending on where the battle is worked out. |
 | `window/window.gd` | The window. Knows neither the game nor files. `show(view)`, `close()`, and the signal `said(message)`. |
@@ -64,6 +64,16 @@ A tag says what was tried, never what is hoped.
 
 ## Vehicles without a painted drawing
 
-`game/plain.gd` draws every vehicle in code, in the same view, from a few numbers in `looks.json`. Its top says what they mean. So a vehicle of another mod, or a new one, gets a plain drawing with a seat for everybody. A painted one in `vehicles/` always goes first, unless it has too few seats. `name` in `looks.json` is what the window calls the vehicle, and `inside` and `top` choose the word for the places there (`place.` in `text/en.json`).
+`game/plain.gd` draws every vehicle in code, in the same view, from a few numbers in `looks.json`. Its top says what they mean. A painted one in `vehicles/` always goes first, if its seats are those of the vehicle.
+
+What other mods add or change gets a seat plan instead (`plan` in `plain.gd`), drawn in code from above, with as many places as the vehicle has in that moment. It claims nothing about how the vehicle looks. `aboard.gd` takes it for:
+
+- a kind of vehicle that isn't among the game's own (`look_of` gives `""`),
+- a vehicle whose body was hidden and replaced by another mod's model (`_is_rebuilt`),
+- one of ours whose number of seats or crew isn't the painted one (`_fits`).
+
+Nobody can tell from outside when a pack replaces a model under the same name and leaves the seats as they are. Then the painting of the old one stays.
+
+ `name` in `looks.json` is what the window calls the vehicle, and `inside` and `top` choose the word for the places there (`place.` in `text/en.json`).
 
 A vehicle's look is the name of the game's model file in small letters. Three are named differently: `ammo_` goes before that of an ammunition carrier, `_howitzer` behind that of a lorry with a howitzer, and the lorry with an open bed is `m35_open`.

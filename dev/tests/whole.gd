@@ -30,6 +30,7 @@ func _initialize() -> void:
 			break
 		await _choose_and_look()
 		await _send_out()
+		await _from_a_modpack()
 		await _several()
 		await _not_ours()
 		await _what_goes()
@@ -95,6 +96,29 @@ func _send_out() -> void:
 	mod._said({"do": "everyone_out"})
 	await wait(0.6)
 	ok("everybody is out", truck.riders().is_empty())
+
+
+# A kind of vehicle that the game doesn't know, with 24 seats and a crew of three.
+func _from_a_modpack() -> void:
+	var v = game.vehicle("APC", 0, 20)
+	v.kind = 99
+	v.bay.seats = 24
+	var third = game.soldier(0)
+	v.crew.names.append(third.record)
+	v.crew.known.append(third)
+	game.command.choose(v)
+	await wait(0.3)
+	var view: Dictionary = mod.parts["aboard"].read(v)
+	var riders: Array = view["seats"].filter(func(seat): return seat["man"] != null and seat["part"] != "crew")
+	ok("a modpack's vehicle opens it, with its 24 seats", mod._shown == v and view["riders"] == [20, 24] and riders.size() == 20)
+	var one = mod.parts["aboard"].men(v, [riders[6]["man"]["id"]])[0]
+	mod._said({"do": "out", "men": [riders[6]["man"]["id"]]})
+	await wait(0.6)
+	ok("one man gets out there, too", one.carrier == null and v.riders().size() == 19)
+	mod._said({"do": "everyone_out"})
+	await wait(0.6)
+	view = mod.parts["aboard"].read(v)
+	ok("and everybody, but not the crew", v.riders().is_empty() and view["seats"].filter(func(seat): return seat["part"] == "crew" and seat["man"] != null).size() == 3)
 
 
 func _several() -> void:

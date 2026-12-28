@@ -33,6 +33,10 @@ const HURT := 0.5             # below this part of his strength a man counts as 
 const FULL_HP := 100.0
 const SIN := 0.766044443      # the drawings look down at 50 degrees
 const COS := 0.642787610
+const SOME_BOX := Vector3(2.8, 2.6, 6.4)    # wide, high, long: for a vehicle whose size nobody knows
+const REBUILT_EVERY := 3000                 # milliseconds between two looks at a vehicle's model
+const LARGE := 0.5            # part of the vehicle's length from which a piece of the model counts as its body
+const MOVED := 1.0            # metres that a place on top may differ from the drawing
 
 var _dir := ""
 var _plain = null
@@ -42,6 +46,7 @@ var _jobs := {}                  # number of the game's kind of soldier -> "rifl
 var _drawings := {}              # look -> {picture, picture_top, size, scale, origin, seats}, or {} if there is no picture
 var _known := {}                 # number of a vehicle -> {look, word: its kind's name, n: which of that name}
 var _reading := {}               # look -> [task, what it has read]
+var _models := {}                # number of a vehicle -> [milliseconds of the last look, whether another mod gave it another model]
 var _kept := {}                  # number of a vehicle -> {number of a man: his place inside, from 0}
 
 
@@ -55,6 +60,7 @@ func setup(api, parts: Dictionary) -> void:
 
 func let_go() -> void:
 	_known.clear()
+	_models.clear()
 	for look in _reading:
 		WorkerThreadPool.wait_for_task_completion(_reading[look][0])
 	_reading.clear()
@@ -101,7 +107,8 @@ func read(v) -> Dictionary:
 	var for_launchers := _launchers_only(v)
 	for i in plan.size():
 		var seat := _seat(v, "top_%d" % (i + 1), _place("top", i, known), "top", drawing, above.get(i))
-		seat["at"] = _on_drawing(tops[i], drawing, _lift(drawing, i))
+		if not drawing.has("own_tops") and not _is_elsewhere(drawing, i, tops[i]):
+			seat["at"] = _on_drawing(tops[i], drawing, _lift(drawing, i))
 		if for_launchers:
 			seat["why"] = "why.launchers"
 		seats.append(seat)
@@ -139,12 +146,14 @@ func fleet(vehicles: Array, chosen: Array) -> Array:
 # "M113" for the first and "M113 2" for the second. A vehicle keeps its number, and a new one gets the lowest that is free.
 func _name_of(v) -> String:
 	var id: int = v.get_instance_id()
+	if _known.has(id) and _known[id]["look"] != look_of(v):    # another mod has just given it another model
+		_known.erase(id)
 	if not _known.has(id):
 		for other in _known.keys():
 			if not is_instance_id_valid(other) or instance_from_id(other).dead:
 				_known.erase(other)
 		var look := look_of(v)
-		var word := str(_looks.get(look, {}).get("name", load(READOUT).hull_name(v)))
+		var word := _word_for(v, look)
 		var taken := _known.values().filter(func(it): return it["word"] == word).map(func(it): return it["n"])
 		var n := 1
 		while taken.has(n):
@@ -154,8 +163,36 @@ func _name_of(v) -> String:
 	return it["word"] if it["n"] == 1 else "%s %d" % [it["word"], it["n"]]
 
 
+# Our own name for one of the game's vehicles. For what other mods add, rename or rebuild, the one that the game shows.
+func _word_for(v, look: String) -> String:
+	var all := load(VEHICLE).get_script_constant_map() as Dictionary
+	var names = load(VEHICLE).get("KIND_NAME")
+	var before = all.get("KIND_NAME_BASE")
+	var kind := int(v.kind)
+	var word := ""
+	if names is Array and kind >= 0 and kind < names.size():
+		word = str(names[kind])
+		# The game itself renames one of its own.
+		if before is Array and _kind_name(kind) != "ARTILLERY" and kind < before.size() and str(before[kind]) != word:
+			return word.capitalize() if word == word.to_upper() else word
+	if _looks.has(look):
+		return str(_looks[look].get("name", look))
+	if _kind_name(kind) != "":
+		var said = load(READOUT).hull_name(v)
+		if said is String and said != "":
+			word = said
+	if word == "":
+		word = str(v.get("display_name")) if v.get("display_name") is String else ""
+	if word == "":
+		word = "Vehicle"
+	return word.capitalize() if word == word.to_upper() else word
+
+
 # The name under which the drawings of this vehicle lie: that of the game's model, with three exceptions.
+# "" for what we have no drawing of: a kind that another mod added, or a vehicle that got another mod's model.
 func look_of(v) -> String:
+	if _kind_name(int(v.kind)) == "" or _is_rebuilt(v):
+		return ""
 	var script: Script = load(VEHICLE)
 	var name := str(script.visual_of(int(v.kind), int(v.team), int(v.variant))[0]).get_file().get_basename().to_lower()
 	match _kind_name(int(v.kind)):
@@ -172,6 +209,59 @@ func look_of(v) -> String:
 func _kind_name(kind: int) -> String:
 	var found = load(VEHICLE).get_script_constant_map().get("Kind", {}).find_key(kind)
 	return str(found) if found != null else ""
+
+
+# Mods that change how a vehicle looks hide its body and hang their own model on it.
+# The game's own vehicles hide small parts, never the body, and their pieces come from the game's files.
+func _is_rebuilt(v) -> bool:
+	var id: int = v.get_instance_id()
+	var now := Time.get_ticks_msec()
+	if _models.has(id) and now - int(_models[id][0]) < REBUILT_EVERY:
+		return _models[id][1]
+	for other in _models.keys():
+		if not is_instance_id_valid(other):
+			_models.erase(other)
+	var least := _hull(v).z * LARGE
+	var hidden := false
+	var strange := false
+	var own := false
+	var open: Array = v.get_children().map(func(node): return [node, true])
+	while not open.is_empty():
+		var next: Array = open.pop_back()
+		var node: Node = next[0]
+		var seen: bool = next[1] and (not node is Node3D or node.visible)
+		if node is MeshInstance3D and node.mesh != null and _length(node) >= least:
+			var path: String = node.mesh.resource_path
+			if path.begins_with("res://") and not path.begins_with("res://mods/"):
+				own = own or seen
+				hidden = hidden or not seen
+			else:
+				strange = strange or seen
+		for child in node.get_children():
+			open.append([child, seen])
+	_models[id] = [now, hidden and strange and not own]
+	return _models[id][1]
+
+
+static func _length(piece: MeshInstance3D) -> float:
+	var size := piece.mesh.get_aabb().size
+	if piece.is_inside_tree():
+		size *= piece.global_transform.basis.get_scale().abs()
+	return size[size.max_axis_index()]
+
+
+# Wide, high and long, in metres. Another mod's kind may be missing in the game's list.
+func _hull(v) -> Vector3:
+	var all = load(VEHICLE).HULL
+	var kind := int(v.kind)
+	var box = null
+	if all is Dictionary:
+		box = all.get(kind)
+	elif kind >= 0 and kind < all.size():
+		box = all[kind]
+	if box is Vector3 and box.x > 0.5 and box.y > 0.5 and box.z > 0.5:
+		return box
+	return SOME_BOX
 
 
 # ---- men ----
@@ -220,6 +310,10 @@ func _crew(v) -> Array:
 		count = maxi(records.size(), 2)
 	elif is_instance_valid(v.crew):
 		count = int(v.crew.seats())
+		if _kind_name(int(v.kind)) == "":       # the game has no number for another mod's kind, so whoever is there counts
+			for i in maxi(records.size(), v.crew.men.size()):
+				if (i < records.size() and records[i] != null) or (i < v.crew.men.size() and is_instance_valid(v.crew.men[i])):
+					count = maxi(count, i + 1)
 	for i in count:
 		var lost: bool = not is_instance_valid(v.heli) and i < v.crew.alive.size() and not v.crew.alive[i]
 		out.append({"record": records[i] if i < records.size() and not lost else null, "lost": lost})
@@ -228,12 +322,12 @@ func _crew(v) -> Array:
 
 func _crew_seat(v, i: int, who: Dictionary, drawing: Dictionary) -> Dictionary:
 	var id: String = ["driver", "gunner"][i] if i < 2 else "crew_%d" % (i + 1)
-	var word := "place." + ("gunner" if i > 0 else "driver")
+	var word: String = "place." + ["driver", "gunner", "crew"][mini(i, 2)]
 	if is_instance_valid(v.heli) and i == 0:
 		word = "place.pilot"
 	elif i == 1 and _kind_name(int(v.kind)) == "RADAR":
 		word = "place.operator"
-	var seat := {"id": id, "place": word, "n": 0, "part": "crew", "at": drawing.get("seats", {}).get(id, Vector2(0.5, 0.5)), "man": null, "why": ""}
+	var seat := {"id": id, "place": word, "n": maxi(i - 1, 0), "part": "crew", "at": drawing.get("seats", {}).get(id, Vector2(0.5, 0.5)), "man": null, "why": ""}
 	if who["lost"]:
 		seat["why"] = "why.seat_lost"
 		return seat
@@ -361,7 +455,7 @@ func _match_tops(v, bay, plan: Array, on_top: Array) -> Dictionary:
 
 
 func _in_metres(v, seat: Dictionary) -> Vector3:
-	return seat["at"] * load(VEHICLE).HULL[int(v.kind)]
+	return seat["at"] * _hull(v)
 
 
 # The digger's places turn with its upper part. The drawing doesn't.
@@ -383,7 +477,7 @@ func _top_places(v, plan: Array) -> Array:
 func _launchers_only(v) -> bool:
 	if not ResourceLoader.exists(DECK) or not load(DECK).has_method("only"):
 		return false
-	return load(DECK).only(v)
+	return load(DECK).only(v) == true
 
 
 # [key of the word, its number or 0]
@@ -396,26 +490,40 @@ func _place(part: String, i: int, known: Dictionary) -> Array:
 
 # ---- drawings ----
 
-# A painted picture if there is one with a place for everybody, otherwise the plain drawing.
+# A painted picture if it shows exactly the seats that this vehicle has. Otherwise a seat plan with as many as there are: for
+# what other mods add or rebuild, for the game's own with other seats, and after an update. The plain drawing is only for
+# those of the game's vehicles that have a shape in looks.json and no painted picture.
 func _drawing(v, look: String, crew: int, room: int, tops: Array) -> Dictionary:
 	if not _drawings.has(look):
 		_drawings[look] = _painted(look)
 	_is_reading(look)
 	var painted: Dictionary = _drawings[look]
-	if not painted.is_empty() and _has_all(painted["seats"], crew, room):
+	if not painted.is_empty() and _fits(painted, crew, room, tops):
 		return painted
 	if _plain == null:
 		return {}
-	var hull: Vector3 = load(VEHICLE).HULL[int(v.kind)]
-	return _plain.make(look, {"shape": _looks.get(look, {}).get("shape", {}), "box": Vector3(hull.z, hull.x, hull.y), "crew": crew, "inside": room,
+	if look == "" or not painted.is_empty() or not _looks.has(look):
+		return _plain.plan(crew, room, tops.size())
+	var hull := _hull(v)
+	return _plain.make(look, {"shape": _looks[look].get("shape", {}), "box": Vector3(hull.z, hull.x, hull.y), "crew": crew, "inside": room,
 			"top": tops, "air": is_instance_valid(v.heli)})
 
 
-func _has_all(seats: Dictionary, crew: int, room: int) -> bool:
+# On top there may be fewer than drawn, because some places aren't there on every side.
+func _fits(painted: Dictionary, crew: int, room: int, tops: Array) -> bool:
+	var seats: Dictionary = painted["seats"]
 	for i in crew:
-		if i < 2 and not seats.has(["driver", "gunner"][i]):
+		if not seats.has(["driver", "gunner"][i] if i < 2 else "crew_%d" % (i + 1)):
 			return false
-	return room == 0 or seats.has("inside_%d" % room)
+	if seats.keys().filter(func(id): return id.begins_with("inside_")).size() != room:
+		return false
+	return range(tops.size()).all(func(i): return seats.has("top_%d" % (i + 1)))
+
+
+# Somebody moved this place far from where it was when the vehicle was painted. Then its sign stays on the painting's own mat.
+func _is_elsewhere(drawing: Dictionary, i: int, at: Vector3) -> bool:
+	var drawn = drawing.get("tops", {}).get("top_%d" % (i + 1))
+	return drawn != null and drawn.distance_to(at) > MOVED
 
 
 func _painted(look: String) -> Dictionary:
@@ -426,9 +534,11 @@ func _painted(look: String) -> Dictionary:
 	if not FileAccess.file_exists(base + ".png") or not told is Dictionary or not told.has_all(["size", "scale", "origin", "seats"]):
 		return {}
 	var out := {"picture": null, "picture_top": null, "size": Vector2(told["size"][0], told["size"][1]),
-			"scale": float(told["scale"]), "origin": Vector2(told["origin"][0], told["origin"][1]), "seats": {}, "lifts": {}}
+			"scale": float(told["scale"]), "origin": Vector2(told["origin"][0], told["origin"][1]), "seats": {}, "lifts": {}, "tops": {}}
 	for seat in told["seats"]:
 		out["seats"][str(seat["id"])] = Vector2(seat["uv"][0], seat["uv"][1])
+		if seat.has("at"):
+			out["tops"][str(seat["id"])] = Vector3(seat["at"][0], seat["at"][1], seat["at"][2])
 		out["lifts"][str(seat["id"])] = float(seat.get("lift", 0.0))
 	var into := {}
 	var files := {"picture": base + ".png", "picture_top": base + "_top.png"}

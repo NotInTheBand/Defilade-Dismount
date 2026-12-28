@@ -114,6 +114,9 @@ func _do_arrive() -> void:
 	var kind: String = _one(KINDS)
 	var men := dice.randi_range(0, 5)
 	var v = game.vehicle(kind, 0 if dice.randf() < 0.85 else 1, 0 if kind == "TANK" else men, men if kind == "TANK" else 0)
+	if kind == "APC" and dice.randf() < 0.3:         # as from a modpack: a kind nobody knows, with seats of its own
+		v.kind = 99
+		v.bay.seats = dice.randi_range(1, 40)
 	v.bay.door = _one([0.0, 0.3, 2.0, 500.0])
 	v.bay.walk = _one([0.0, 1.0, 500.0])
 	v.position = Vector3(dice.randf_range(-30, 30), 0, dice.randf_range(-30, 30))

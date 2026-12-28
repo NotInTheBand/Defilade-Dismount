@@ -6,6 +6,8 @@ extends RefCounted
 #   make(look, told) -> {picture, picture_top, size, scale, origin, seats: {id: Vector2 0..1}, lifts}
 #     told: {shape: from looks.json or {}, box: Vector3(long, wide, high) in metres, crew, inside: number of men,
 #            top: [Vector3(forward, left, height)], air: bool}
+#   plan(crew, inside, top) -> the same, for a vehicle that nobody drew: a seat plan from straight above with as many
+#     places as it has, all of them ours, those on top too (`own_tops`). It doesn't pretend to know what the vehicle looks like.
 #
 # A shape in looks.json counts in parts of the box: along 0 (tail) to 1 (nose), across -1 (right) to 1 (left), up 0 to 1.
 #   wide     how much of the box's width the body has
@@ -50,6 +52,13 @@ const ANY := {"body": [[0.0, 0.3], [0.0, 0.8], [0.8, 0.8], [1.0, 0.5], [0.97, 0.
 const ANY_AIR := {"wide": 0.4, "reach": [0.3, 1.0], "body": [[0.0, 0.5], [0.0, 0.62], [0.35, 0.72], [0.8, 0.72], [0.95, 0.42], [1.0, 0.25], [0.9, 0.12], [0.4, 0.12]],
 		"room": [0.4, 0.76, 0.16, 0.34, 0.72], "driver": [0.88, 0.0, 0.3], "gunner": [0.81, 0.0, 0.4], "wheels": [0.07, 0.45, 0.8]}
 
+# The seat plan, in pixels.
+const PLAN_EDGE := 14
+const PLAN_WALL := 16
+const PLAN_NOSE := 74
+const PLAN_SEAT := 62          # from one seat to the next
+const PLAN_ROWS := 6
+
 var _made := {}
 var _image: Image
 var _scale := 1.0
@@ -72,6 +81,143 @@ func make(look: String, told: Dictionary) -> Dictionary:
 	if not _made.has(key):
 		_made[key] = _make(told)
 	return _made[key]
+
+
+func plan(crew: int, inside: int, top: int) -> Dictionary:
+	var key := hash(["plan", crew, inside, top])
+	if not _made.has(key):
+		_made[key] = _plan(crew, inside, top)
+	return _made[key]
+
+
+# The hull grows with the seats: rows across, as few as will do, and as many columns as that takes.
+func _plan(crew: int, inside: int, top: int) -> Dictionary:
+	var cabin := _grid(crew, 3 if crew > 4 else 2, 3)
+	var hold := _grid(maxi(inside, top), 2, PLAN_ROWS)
+	var most: float = SIZE.x - 2 * PLAN_EDGE - PLAN_NOSE - 3 * PLAN_WALL - PLAN_SEAT * maxi(cabin.x, 1)
+	while hold.y < PLAN_ROWS and hold.x * PLAN_SEAT > most:
+		hold = _grid(maxi(inside, top), hold.y + 1, PLAN_ROWS)
+	var step := minf(PLAN_SEAT * 1.25, most / maxi(hold.x, 1))
+	var long := hold.x * step
+	var tall := clampf(maxi(maxi(hold.y, cabin.y), 3) * 66.0, 200.0, SIZE.y - 2.0 * PLAN_EDGE - 2.0 * PLAN_WALL)
+	var whole := long + PLAN_SEAT * maxi(cabin.x, 1) + PLAN_NOSE + 3 * PLAN_WALL
+	var left := (SIZE.x - whole) * 0.5
+	var above := (SIZE.y - tall) * 0.5
+	var room := Rect2(left + PLAN_WALL, above, long, tall)
+	var front := Rect2(room.end.x + PLAN_WALL, above, PLAN_SEAT * maxi(cabin.x, 1), tall)
+
+	var seats := {}
+	var chairs := _in_rows(front, crew, cabin)
+	for i in crew:
+		seats[["driver", "gunner"][i] if i < 2 else "crew_%d" % (i + 1)] = chairs[i] / Vector2(SIZE)
+	var benches := _in_rows(room, inside, _grid(inside, hold.y, PLAN_ROWS))
+	for i in inside:
+		seats["inside_%d" % (i + 1)] = benches[i] / Vector2(SIZE)
+	var mats := _in_rows(room, top, _grid(top, hold.y, PLAN_ROWS))
+	for i in top:
+		seats["top_%d" % (i + 1)] = mats[i] / Vector2(SIZE)
+	return {"picture": _draw_plan(room, front, benches if inside > 0 else [], chairs, mats if inside == 0 else [], true),
+			"picture_top": _draw_plan(room, front, [], [], mats, false) if inside > 0 and top > 0 else null,
+			"size": Vector2(SIZE), "scale": 1.0, "origin": Vector2.ZERO, "seats": seats, "lifts": {}, "own_tops": true}
+
+
+# [columns, rows] for so many seats.
+static func _grid(count: int, rows: int, most: int) -> Vector2i:
+	rows = clampi(rows, 1, most)
+	return Vector2i(ceili(float(count) / rows), mini(rows, maxi(count, 1)))
+
+
+# From the front to the back, in each column from the left side of the vehicle to the right one.
+func _in_rows(room: Rect2, count: int, grid: Vector2i) -> Array:
+	var out := []
+	for i in count:
+		var across := (float(i % grid.y) + 0.5) / grid.y
+		if grid.y == 2:              # along the walls, with room to walk between
+			across = 0.24 if i % 2 == 0 else 0.76
+		out.append(Vector2(room.end.x - room.size.x / maxi(grid.x, 1) * (floori(float(i) / grid.y) + 0.5), room.position.y + room.size.y * across))
+	return out
+
+
+func _draw_plan(room: Rect2, front: Rect2, benches: Array, chairs: Array, mats: Array, open: bool) -> Texture2D:
+	_image = Image.create_empty(SIZE.x * FINE, SIZE.y * FINE, false, Image.FORMAT_RGBA8)
+	var hull := Rect2(room.position - Vector2(PLAN_WALL, PLAN_WALL), Vector2(front.end.x + PLAN_WALL + PLAN_NOSE - room.position.x + PLAN_WALL, room.size.y + 2 * PLAN_WALL))
+	var paint: Array = PAINT["hull"]
+	# Wheels or tracks, or neither: only a dark edge below the hull.
+	for y in [hull.position.y - 9, hull.end.y - 13]:
+		_soft(Rect2(hull.position.x + 26, y, hull.size.x - PLAN_NOSE - 40, 22), 9, PAINT["track"][1])
+	_nosed(hull, paint[2])
+	_nosed(hull.grow(-3), paint[1])
+	_nosed(hull.grow(-9), paint[0])
+	var glass := front.end.x + PLAN_WALL
+	_fill_plan([Vector2(glass, front.position.y + 14), Vector2(glass + 18, front.position.y + 30), Vector2(glass + 18, front.end.y - 30), Vector2(glass, front.end.y - 14)], PAINT["glass"][1])
+	var opened := [front] if chairs.size() > 0 and open else []
+	if benches.size() > 0:
+		opened.append(room)
+	for part: Rect2 in opened:
+		_soft(part.grow(4), 14, CUT)
+		_soft(part, 11, WALL.darkened(0.3))
+		_soft(part.grow(-6), 8, FLOOR)
+		for x in range(int(part.position.x) + 26, int(part.end.x) - 10, 22):
+			_fill_plan([Vector2(x, part.position.y + 8), Vector2(x + 2, part.position.y + 8), Vector2(x + 2, part.end.y - 8), Vector2(x, part.end.y - 8)], FLOOR.lightened(0.06))
+	if not benches.size() > 0 and room.size.x > 0:      # the closed roof, with two hatches
+		_soft(room.grow(-2), 10, paint[1])
+		_soft(room.grow(-5), 8, paint[0].lightened(0.04))
+	if not open:
+		_soft(front.grow(-2), 10, paint[1])
+		_soft(front.grow(-5), 8, paint[0].lightened(0.04))
+	for list in [[benches + chairs, false], [mats, true]]:
+		if not list[0].is_empty():
+			var one := _one_seat(list[1])
+			for at: Vector2 in list[0]:
+				_image.blend_rect(one, Rect2i(Vector2i.ZERO, one.get_size()), Vector2i(at * FINE) - one.get_size() / 2)
+	_image.shrink_x2()
+	var made := ImageTexture.create_from_image(_image)
+	_image = null
+	return made
+
+
+# A chair that looks to the right, or a mat on the roof. Drawn once and then copied, because that is much quicker.
+func _one_seat(mat: bool) -> Image:
+	var whole := _image
+	_image = Image.create_empty(56 * FINE, 56 * FINE, false, Image.FORMAT_RGBA8)
+	var colours: Array = PAINT["seat"]
+	if mat:
+		_soft(Rect2(6, 6, 44, 44), 6, colours[2])
+		_soft(Rect2(8, 8, 40, 40), 5, colours[0])
+	else:
+		_soft(Rect2(3, 7, 46, 46), 8, FLOOR.darkened(0.35))
+		_soft(Rect2(6, 5, 45, 46), 8, colours[1])
+		_soft(Rect2(15, 8, 34, 40), 6, colours[0])
+		_soft(Rect2(2, 5, 11, 46), 5, colours[2])
+	var out := _image
+	_image = whole
+	return out
+
+
+func _fill_plan(points: Array, colour: Color) -> void:
+	_fill(points.map(func(at): return at * FINE), colour)
+
+
+# A rectangle with round corners.
+func _soft(box: Rect2, round_by: float, colour: Color) -> void:
+	if box.size.x <= 2 * round_by or box.size.y <= 2 * round_by:
+		return
+	var inner := box.grow(-round_by)
+	var points := []
+	var corners := [inner.end, Vector2(inner.position.x, inner.end.y), inner.position, Vector2(inner.end.x, inner.position.y)]
+	for i in 4:
+		for k in 7:
+			points.append(corners[i] + Vector2.from_angle(PI * 0.5 * (i + k / 6.0)) * round_by)
+	_fill_plan(points, colour)
+
+
+# The hull from above, narrower towards the front.
+func _nosed(box: Rect2, colour: Color) -> void:
+	var back := 16.0
+	var slope := minf(box.size.y * 0.22, 60.0)
+	_fill_plan([box.position + Vector2(back, 0), Vector2(box.end.x - PLAN_NOSE, box.position.y), Vector2(box.end.x - 10, box.position.y + slope),
+			Vector2(box.end.x, box.position.y + slope + 16), Vector2(box.end.x, box.end.y - slope - 16), Vector2(box.end.x - 10, box.end.y - slope),
+			Vector2(box.end.x - PLAN_NOSE, box.end.y), Vector2(box.position.x + back, box.end.y), Vector2(box.position.x, box.end.y - back), box.position + Vector2(0, back)], colour)
 
 
 func _make(told: Dictionary) -> Dictionary:

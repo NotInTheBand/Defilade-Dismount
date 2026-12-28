@@ -48,6 +48,7 @@ func _initialize() -> void:
 		_too_many()
 		_deleted()
 		_fleet()
+		_from_other_mods()
 		_go()
 	Net.guest = false
 	print("Drawings")
@@ -197,6 +198,67 @@ func _deleted() -> void:
 	ok("a deleted man isn't there", _men(view, "inside").size() == 2 and aboard.men(v, [id]).is_empty())
 	v.free()
 	ok("a deleted vehicle is nothing", aboard.read(v).is_empty() and aboard.men(v, [id]).is_empty())
+
+
+# A kind that the game doesn't know, one of the game's with another model, and very many seats.
+func _from_other_mods() -> void:
+	var v = game.vehicle("APC", 0, 5)
+	v.kind = 99
+	v.bay.seats = 40
+	v.crew.names = [v.crew.names[0], v.crew.names[1], game.soldier(0).record]
+	v.crew.count = 0                # the game has no number for this kind
+	var view: Dictionary = aboard.read(v)
+	var crew := _men(view, "crew")
+	ok("a kind of another mod: every seat, and its men by name", view["look"] == "" and view["riders"] == [5, 40] and _men(view, "inside").size() == 5
+			and view["picture"] != null and view["name"] == "Vehicle")
+	ok("its crew of three, who stay", crew.size() == 3 and crew["crew_3"]["job"] == "crew" and crew.values().all(func(man): return man["why"] == "why.crew"))
+	ok("nobody's sign lies on another's", _least(view["seats"]) >= 50)
+	ok("and it is in the list", aboard.fleet([v], [])[0]["seats"] == 40 and aboard.fleet([v], [])[0]["name"] == "Vehicle")
+
+	v = game.vehicle("APC", 0, 5)
+	var own := _piece(v, "res://made_up/body.res", true)
+	ok("one of the game's", aboard.read(v)["look"] == "apc")
+	aboard.let_go()
+	own.visible = false
+	ok("a body that is hidden isn't a new model yet", aboard.read(v)["look"] == "apc" and aboard.read(v)["name"] == "Made-up Apc")
+	aboard.let_go()
+	_piece(v, "", true)
+	ok("another mod's model on it: the seat plan", aboard.read(v)["look"] == "" and aboard.read(v)["seats"].size() == 14)
+	own.visible = true
+	aboard.let_go()
+	ok("only something hung on it: still the game's", aboard.read(v)["look"] == "apc")
+	for seats in [0, 1, 3, 13, 90]:
+		for tops in [0, 1, 7, 30]:
+			v = game.vehicle("APC", 0, 0)
+			v.kind = 99
+			v.bay.seats = seats
+			v.bay.places = range(tops).map(func(_i): return {"at": Vector3(0, 0.9, 0)})
+			view = aboard.read(v)
+			var good: bool = view["seats"].size() == 2 + seats + tops and (seats > 70 or _least(view["seats"]) >= 50)
+			if not good or (view["picture_top"] != null) != (seats > 0 and tops > 0):
+				ok("%d seats inside, %d on top: apart %d" % [seats, tops, _least(view["seats"])], false)
+	ok("any number of seats", true)
+
+
+func _piece(v, path: String, shown: bool) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = BoxMesh.new()
+	piece.mesh.size = Vector3(2, 2, 5)
+	if path != "":
+		piece.mesh.take_over_path(path)
+	piece.visible = shown
+	v.add_child(piece)
+	return piece
+
+
+# Pixels between the two signs that are closest, of those seen together.
+func _least(seats: Array) -> float:
+	var out := 9999.0
+	for a in seats:
+		for b in seats:
+			if a["id"] < b["id"] and (a["part"] == "top") == (b["part"] == "top"):
+				out = minf(out, plain._apart(a["at"], b["at"]))
+	return out
 
 
 func _fleet() -> void:

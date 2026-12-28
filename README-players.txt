@@ -1,0 +1,40 @@
+Dismount 0.1.0
+==============
+
+See who sits where in your vehicles, and get them out one by one or all at once.
+
+
+Installing
+----------
+1. Install DefiladeSE: https://www.nexusmods.com/defilade/mods/3
+2. Put the folder "dismount" into the folder "mods" in Defilade's folder.
+3. In a battle, choose one of your vehicles. The window opens by itself when men are aboard.
+   The key End opens and closes it.
+
+F9 has the settings. To remove the mod, delete the folder.
+
+
+Using it
+--------
+- The arrow beside a man gets him out. Click several men to pick them, then "Get 3 out". The button at the
+  bottom lets everybody out.
+- Men who got out through the window can be called "Back in".
+- Driver and gunner have a lock. They stay with the vehicle, because the game has no order that lets them out.
+- From a helicopter in the air, everybody ropes down together.
+  The window can also tell it to land.
+- A single man gets out behind the vehicle and stays there until you send him on.
+- Without a mouse: Shift+End, then Tab, Space, Enter (out), Shift+Enter (everyone out) and Esc.
+- Places inside the vehicle are ours: the game knows who is aboard, but not who sits on which seat.
+- It shows only your own vehicles. Nobody else in a match needs the mod.
+
+
+What was tried
+--------------
+- Nothing in the real game yet.
+
+
+Good to know
+------------
+- If a game update changes something the mod needs, that part turns itself off and tells you.
+- Questions and mistakes: https://github.com/NotInTheBand/Defilade-Dismount/issues
+- Free software under the GNU GPL, version 3 only. The text is in LICENSE. Made with the help of generative AI.

@@ -1,0 +1,197 @@
+extends Node
+## The window with made-up vehicles, without the game.
+##   godot --path dev/window                            to try it by hand (1 to 9: another vehicle, F2: the keys)
+##   godot --path dev/window -- --pictures=<folder>      one picture of every vehicle and state
+##   more: --text=150 --contrast --calm --only=<name>
+
+const MOD := "../../dismount/"
+const NAMES := ["Peeters", "Walsh", "Vargas", "Kovac", "Martin", "Nolan", "Visser", "De Vries", "Okafor", "Lindqvist", "Hargreaves-Montgomery", "Ito", "Sato", "Bauer", "Novak", "Silva", "Rossi", "Dunn", "Weber", "Haas"]
+const JOBS := ["rifleman", "machinegun", "medic", "rocket", "marksman", "engineer", "support", "drone", "atgm", "manpads", "mortar", "mortar_ammo", "sniper", "spotter", "porter", "crew"]
+
+var window: Control
+var wishes := {}
+var pictures := ""
+var only := ""
+var art := MOD + "vehicles"
+var _all := {}
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--text="): wishes.text_size = int(a.trim_prefix("--text="))
+		elif a == "--contrast": wishes.contrast = true
+		elif a == "--calm": wishes.calm = true
+		elif a.begins_with("--pictures="): pictures = a.trim_prefix("--pictures=")
+		elif a == "--try":
+			add_child(load("res://try.gd").new())
+			return
+		elif a.begins_with("--art="): art = a.trim_prefix("--art=")
+		elif a.begins_with("--only="): only = a.trim_prefix("--only=")
+	var ground := load_picture("ground.jpg")
+	if ground != null:
+		var back := TextureRect.new()
+		back.texture = ground
+		back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		back.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(back)
+	window = make()
+	add_child(window)
+	window.follow(wishes)
+	window.said.connect(func(m: Dictionary) -> void:
+		print(m)
+		if m.do == "close": window.close())
+	_all = vehicles()
+	_all.merge(drawn(art))
+	if pictures != "":
+		await _take_all()
+		get_tree().quit()
+	else:
+		window.show_vehicle(_all.values()[0])
+
+
+## Compiled from text, as DefiladeSE does it.
+static func make() -> Control:
+	var here := ProjectSettings.globalize_path("res://").path_join(MOD)
+	var parts := {}
+	for file in ["look", "signs", "drawing", "seat_row", "sheet"]:
+		var script := GDScript.new()
+		script.source_code = FileAccess.get_file_as_string(here.path_join("window/%s.gd" % file))
+		assert(script.source_code != "" and script.reload() == OK, file)
+		parts[file] = script
+	var made: Control = parts.sheet.new()
+	made.set_up(parts, JSON.parse_string(FileAccess.get_file_as_string(here.path_join("text/en.json"))))
+	return made
+
+
+static func load_picture(path: String) -> Texture2D:
+	path = ProjectSettings.globalize_path("res://").path_join(path)
+	return ImageTexture.create_from_image(Image.load_from_file(path)) if FileAccess.file_exists(path) else null
+
+
+static func grey() -> Texture2D:
+	var i := Image.create(960, 480, false, Image.FORMAT_RGBA8)
+	i.fill_rect(Rect2i(60, 120, 840, 260), Color(0.45, 0.46, 0.44))
+	i.fill_rect(Rect2i(80, 140, 800, 220), Color(0.26, 0.27, 0.27))
+	for x in [150, 430, 720]:
+		i.fill_rect(Rect2i(x, 370, 100, 60), Color(0.12, 0.12, 0.12))
+	return ImageTexture.create_from_image(i)
+
+
+static func man(n: int, more := {}) -> Dictionary:
+	var made := {id = n, name = NAMES[n % NAMES.size()], job = JOBS[n % JOBS.size()], state = "fine", can_leave = true, why = ""}
+	made.merge(more, true)
+	return made
+
+
+static func benches(count: int, from: float, to: float, part := "inside", word := "Back") -> Array:
+	var made := []
+	var line := ceili(count / 2.0)
+	for i in count:
+		made.append({place = "%s %d" % [word, i + 1], part = part, at = Vector2(lerpf(from, to, (i % line) / float(maxi(line - 1, 1))), 0.4 if i < line else 0.64), man = null})
+	return made
+
+
+static func seat_them(seats: Array, men: int, first := 0) -> Array:
+	for i in mini(men, seats.size()):
+		seats[i].man = man(first + i)
+	return seats
+
+
+static func vehicles() -> Dictionary:
+	var g := grey()
+	var all := {}
+	var crew := func(jobs: Array, x := 0.8) -> Array:
+		var made := []
+		for i in jobs.size():
+			made.append({place = str(jobs[i]).capitalize(), part = "crew", at = Vector2(x - (i / 2) * 0.12, 0.4 if i % 2 else 0.62),
+				man = {id = 100 + i, name = str(jobs[i]).capitalize(), job = jobs[i], state = "fine", can_leave = false, why = "The crew stays with the vehicle"}})
+		return made
+	all.pickup = {id = 1, name = "Pickup", picture = g, seats = seat_them([{place = "Driver", at = Vector2(0.62, 0.62), man = null}, {place = "Front seat", at = Vector2(0.62, 0.38), man = null}] + benches(6, 0.12, 0.4), 8)}
+	all.truck = {id = 2, name = "Truck", picture = g, note = "The truck stops first, then they climb down.", seats = seat_them(benches(12, 0.1, 0.55), 12) + crew.call(["driver"])}
+	all.truck.seats[2].man.state = "wounded"
+	all.truck.seats[4].man.merge({state = "leaving", can_stay = true}, true)
+	all.truck.seats[5].man.state = "dead"
+	var carrier: Array = seat_them(benches(8, 0.15, 0.5), 6) + crew.call(["driver", "commander"]) + seat_them(benches(8, 0.2, 0.7, "top", "Roof"), 5, 8)
+	all.carrier = {id = 3, name = "M113 armoured carrier", picture = g, picture_top = g, seats = carrier}
+	all.tank = {id = 4, name = "Main battle tank", picture = g, seats = crew.call(["driver", "gunner", "commander", "loader"], 0.6)}
+	all.helicopter = {id = 5, can_land = true, everyone_says = "foot.ropes", name = "Transport helicopter", picture = g, note = "In the air. They go down on ropes where it hovers low enough.", seats = seat_them(benches(12, 0.12, 0.6), 9) + crew.call(["pilot", "pilot"], 0.85)}
+	for s in all.helicopter.seats:
+		if s.man != null and s.get("part") != "crew":
+			s.man.merge({can_leave = false, why = "In the air everybody goes down together"}, true)
+	all.pickup.out = [man(9, {state = "out"}), man(11, {state = "out"})]
+	all.empty = {id = 6, name = "Armoured car", picture = null, seats = benches(4, 0.2, 0.5)}
+	all.crowd = {id = 7, name = "A lorry from another mod with a very long name", picture = null, seats = seat_them(benches(40, 0.3, 0.6), 40)}
+	return all
+
+
+## Every vehicle that has a drawing, with men on three of four seats.
+static func drawn(folder: String) -> Dictionary:
+	var all := {}
+	if not folder.is_absolute_path():
+		folder = ProjectSettings.globalize_path("res://").path_join(folder)
+	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray():
+		if file.get_extension() != "json" or not FileAccess.file_exists(folder.path_join(file.get_basename() + ".png")):
+			continue
+		var look := file.get_basename()
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(file)))
+		var on_top := folder.path_join(look + "_top.png")
+		var view := {id = look, name = look, seats = [], picture = ImageTexture.create_from_image(Image.load_from_file(folder.path_join(look + ".png"))),
+			picture_top = ImageTexture.create_from_image(Image.load_from_file(on_top)) if FileAccess.file_exists(on_top) else null}
+		for s: Dictionary in data.seats:
+			var id: String = s.id
+			var n: int = view.seats.size()
+			var crew := id in ["driver", "gunner"]
+			var one := {place = id.capitalize(), part = "crew" if crew else "top" if id.begins_with("top") else "inside", at = Vector2(s.uv[0], s.uv[1]), man = null}
+			if crew:
+				one.man = {id = 100 + n, name = id.capitalize(), job = id, state = "fine", can_leave = false, why = "The crew stays with the vehicle"}
+			elif n % 4 != 3:
+				one.man = man(n)
+			view.seats.append(one)
+		all[look] = view
+	return all
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and event.keycode == KEY_F2:
+		window.take_keys()
+	elif event.pressed and event.keycode >= KEY_1 and event.keycode < KEY_1 + _all.size():
+		window.show_vehicle(_all.values()[event.keycode - KEY_1])
+
+
+func _take_all() -> void:
+	DirAccess.make_dir_recursive_absolute(pictures)
+	for name: String in _all:
+		if only != "" and not name in only.split(","):
+			continue
+		window.close()
+		window.show_vehicle(_all[name])
+		await _take(name)
+	window.show_vehicle(_all.truck)
+	for i in [0, 1, 7]:
+		window._pick(i)
+	window._point(3)
+	await _take("picked")
+	window.take_keys()
+	window._step(3)
+	await _take("keys")
+	window.give_keys_back()
+	window.show_vehicle(_all.carrier)
+	window.turn_to("top")
+	await _take("top")
+	window.short = true
+	window._refresh()
+	await _take("short")
+
+
+func _take(name: String) -> void:
+	if only != "" and not name in only.split(","):
+		return
+	# Drawing is slow without a graphics card, so only the last pictures are drawn. Needs --fixed-fps 60.
+	RenderingServer.render_loop_enabled = false
+	for i in 8:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(pictures.path_join(name + ".png"))

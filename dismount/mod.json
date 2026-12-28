@@ -1,0 +1,9 @@
+{
+	"id": "dismount",
+	"name": "Dismount",
+	"version": "0.1.0",
+	"author": "NotInTheBand",
+	"description": "Shows who sits where in your vehicles, and lets men out one by one or all at once.",
+	"priority": 150,
+	"entry": "main.gd"
+}

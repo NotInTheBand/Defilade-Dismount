@@ -17,6 +17,7 @@ Choose one of your vehicles, and Dismount opens a small window beside the battle
 - **A drawing of its own for each vehicle.** The roof is off, so you look at the seats, the engine and the hatches. Vehicles whose own drawing isn't finished, or that another mod adds, get a plain one with the same seats.
 - **Everybody by name and job.** See at a glance whether the medic or the man with the launcher is aboard, who is wounded, and how many seats are free.
 - **One man, some, or everybody.** Send out the engineer and keep the rest under armour.
+- **You see beforehand who can get out.** The window asks the running game each time, also for whether a vehicle lets out single men or only everybody.
 - **Changed your mind?** Men who got out through the window can be called back in.
 - **Men on the roof, too.** Riders on top of a tank or carrier are shown at the places where they sit.
 - **All your vehicles in one list.** It shows how full each one is, such as 3/4 or 12/12, from A to Z or with the most men first. Choose one there and it is selected in the game. With several vehicles selected, arrows go from one to the next.
@@ -29,8 +30,9 @@ It shows only your own vehicles, never an enemy's or an ally's. It never changes
 
 ## Good to know
 
-- **Driver and gunner stay.** They belong to the vehicle, and the game has no order that lets them out. They are shown with a lock.
-- **Helicopters in the air** rope everybody down together. A single man can only leave on the ground, and the window can tell the helicopter to land.
+- **Whoever can't leave alone has a crossed-out exit.** Point at it to see why.
+- **Driver and gunner stay.** They belong to the vehicle, and the game has no order that lets them out.
+- **Helicopters in the air** rope everybody down together. The window can tell the helicopter to land, and there one man alone can get out while you play alone. In a match with others, a helicopter lets out everybody or nobody, on the ground too. The window then says "Everyone out only", and the list of vehicles marks it.
 - **A single man gets out behind the vehicle** and stays there until you send him on.
 - **Places inside are ours.** The game knows who is aboard, but not on which seat inside each man sits. So the drawing gives everybody a place and keeps it until they leave. Places on top are the game's own.
 - It gives the orders that the game already has. Nobody gets out faster or in a way that isn't possible without the mod.

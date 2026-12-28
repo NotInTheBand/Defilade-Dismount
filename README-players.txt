@@ -21,9 +21,11 @@ Using it
 - Men who got out through the window can be called "Back in".
 - "All vehicles" opens a list with how full each one is. Choose one there and it is selected in the game.
   With several vehicles selected, the arrows go from one to the next. End with nothing selected opens the list.
-- Driver and gunner have a lock. They stay with the vehicle, because the game has no order that lets them out.
+- Whoever can't leave alone has a crossed-out exit. Point at it to see why.
+- Driver and gunner stay with the vehicle, because the game has no order that lets them out.
 - From a helicopter in the air, everybody ropes down together.
-  The window can also tell it to land.
+  The window can also tell it to land. Playing alone, one man can get out there. In a match with others, a
+  helicopter lets out everybody or nobody, on the ground too. The window then says "Everyone out only".
 - A single man gets out behind the vehicle and stays there until you send him on.
 - Without a mouse: Shift+End, then Tab, Space, Enter (out), Shift+Enter (everyone out),
   V (next vehicle), L (list of vehicles) and Esc.

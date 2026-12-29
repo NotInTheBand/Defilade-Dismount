@@ -26,6 +26,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 - **Only the player's own vehicles** (`chosen` in `main.gd`): never an enemy's or an ally's, also not as a spectator. What the game doesn't show a player, we don't.
 - **Only orders that the game lets a player give,** and in the same way. Never move, free or change a man ourselves.
+- **Other mods rely on `door.gd`** (The Scenario Box requires Dismount, the user's wish of 29 December 2026). Nothing in it may change its meaning, and it may only take away, never give. `docs/for-mods.md` describes it. `dev/tests/door.gd` tries it.
 - **Advise, never forbid.** The game's own online checks stay as they are.
 - Most battles are worked out in another program than the one with the window, and there much is unknown to it. So try everything both ways (`Net.guest` in the stand-in).
 - Every game name a part uses goes into its `NEEDS`, because the released game skips a missing call and says nothing.

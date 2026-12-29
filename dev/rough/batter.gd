@@ -91,7 +91,7 @@ func _hurry() -> void:
 
 const DEEDS := ["arrive", "arrive", "choose", "choose", "choose", "choose_men", "press", "press", "press", "press", "say", "say", "say", "say",
 	"time", "time", "time", "bay", "bay", "delete_vehicle", "delete_vehicle", "delete_man", "delete_man", "wreck", "kill", "hurt", "take_seat", "fly", "key", "mouse", "mouse", "mouse",
-	"battle", "match", "hands", "mod", "spectate", "side", "refuse", "settings", "late", "command", "pause", "leave_later"]
+	"battle", "match", "hands", "mod", "spectate", "side", "refuse", "settings", "late", "command", "pause", "leave_later", "door", "door"]
 
 func _do(deed: String) -> void:
 	if talk:
@@ -297,6 +297,26 @@ func _do_mod() -> void:
 	else:
 		_mod_on()
 
+# Another mod asks for rest or keeps some units for itself, and may be gone the next moment.
+func _do_door() -> void:
+	if not is_instance_valid(mod) or mod.door == null:
+		return
+	var door = mod.door
+	match dice.randi_range(0, 4):
+		0:
+			door.rest("other", dice.randf() < 0.4)
+		1:
+			var odd := dice.randi_range(0, 1)
+			door.only("other", func(unit): return unit.get_instance_id() / 64 % 2 == odd)
+		2:
+			var asker := Node.new()
+			door.only("gone", asker.has_method)
+			asker.free()
+		3:
+			door.leave("other")
+		4:
+			door.only("other")
+
 # DefiladeSE drops a mod's calls with the mod, but a letter can be on its way.
 func _do_late() -> void:
 	var then = _one(_late)
@@ -347,6 +367,7 @@ func _still_works(number: int) -> void:
 	api.game = game
 	api.blocked = false
 	api.settings["opens"] = "When men are aboard"
+	mod.door.leave("other")
 	await _looks()
 	var v = game.vehicle("APC", 0, 4)
 	game.command.choose(v)

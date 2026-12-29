@@ -10,4 +10,5 @@ The first version, not published yet.
 - Get one man out, several, or everybody, and call them back in.
 - Whoever can't leave alone has a crossed-out exit, and the window says why. Vehicles that let out only everybody are marked.
 - Vehicles that another mod adds or rebuilds get a seat plan with as many seats as they have.
+- Other mods can ask it to rest, or to leave some units alone. The Scenario Box does that in its missions.
 - A list of all your vehicles with how full each one is, and arrows between those you have selected.

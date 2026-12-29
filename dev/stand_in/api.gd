@@ -13,6 +13,7 @@ var hotkeys := {}
 var said: Array = []              # messages on the screen
 var logged: Array = []
 var battle_actions := {}
+var heard: Array = []             # [event, what to call]
 var blocked := false              # true: like in a match with others, nothing goes to the battle's process
 var place := "window"
 var _se := RefCounted.new()
@@ -71,7 +72,13 @@ func register_hotkey(id: String, keycode: int, _what: String, what_then: Callabl
 
 func register_quick_button(_id: String, _label: String, _key: String, _then: Callable, _order := 100) -> void: pass
 func unregister_quick_button(_id: String) -> void: pass
-func on(_event: String, _then: Callable) -> void: pass
+func on(event: String, then: Callable) -> void: heard.append([event, then])
+
+func emit(event: String, payload: Variant = null) -> void:
+	for one in heard.duplicate():
+		if one[0] == event and one[1].is_valid():
+			one[1].call(payload)
+
 func notify(text: String, kind := "info", _seconds := 3.0) -> void: said.append([kind, text])
 func log_info(text: String) -> void: logged.append("info: " + text)
 func log_warn(text: String) -> void: logged.append("warn: " + text)

@@ -17,6 +17,7 @@ const PARTS := {
 	"way": "game/way.gd", "plain": "game/plain.gd", "aboard": "game/aboard.gd", "orders": "game/orders.gd",
 }
 const WINDOW := "window/window.gd"
+const DOOR := "door.gd"
 const EVERY := 0.2                # seconds between two looks at who is aboard
 const OPENS := ["When men are aboard", "For every vehicle", "Only with the key"]
 const KEY := KEY_END
@@ -25,6 +26,7 @@ var api
 var parts := {}                   # name -> object
 var off := {}                     # name -> what it lacks in this version of the game
 var window
+var door                          # door.gd: other mods can ask us to rest, or to leave some units alone
 var words := {}
 var _checked := false
 var _shown = null                 # the vehicle in the window. May have been deleted: ask is_instance_valid first
@@ -52,6 +54,7 @@ func _mod_init(the_api) -> void:
 			parts[part].setup(api, parts)
 	if parts.has("orders"):
 		parts["orders"].news.connect(_news)
+		parts["orders"].may = _may
 	# In a program that only works out a battle there is nobody to look at a window. What has to answer there is in `way`.
 	if DisplayServer.get_name() == "headless" and not bool(api.manifest.get("try_without_screen", false)):
 		set_process(false)
@@ -72,6 +75,12 @@ func _mod_init(the_api) -> void:
 	if window is Node:
 		add_child(window)
 	api.register_hotkey("window", KEY, "Seats of the chosen vehicles. With Shift: use them without a mouse", toggle)
+	var opens: GDScript = api.load_script(DOOR)
+	if opens == null:
+		off["door"] = "The file %s is missing or damaged." % DOOR
+		return
+	door = opens.new()
+	door.open(api)
 
 
 func _process(delta: float) -> void:
@@ -95,6 +104,11 @@ func _process(delta: float) -> void:
 		_beat = EVERY
 		if parts.has("orders") and not off.has("orders"):
 			parts["orders"].tick()
+	if _rests():
+		_close()
+		_seen = []
+		_next = null
+		return
 	var some := chosen(game)
 	var ids := some.map(func(v): return v.get_instance_id())
 	if ids != _seen:
@@ -136,7 +150,16 @@ func _may_order(command) -> bool:
 
 # What sits in other people's vehicles is not ours to tell.
 func _is_ours(command, v) -> bool:
-	return is_instance_valid(v) and not v.dead and int(v.team) == int(command.team) and command._mine(v)
+	return is_instance_valid(v) and not v.dead and int(v.team) == int(command.team) and command._mine(v) and _may(v)
+
+
+# Whether another mod, such as a mission that leads some units itself, has nothing against it.
+func _may(unit) -> bool:
+	return door == null or door.may(unit)
+
+
+func _rests() -> bool:
+	return door != null and door.rests()
 
 
 func _carries(v) -> bool:
@@ -196,7 +219,7 @@ func _opens_for(view: Dictionary) -> bool:
 
 func toggle() -> void:
 	var game = api.get_game() if api != null else null
-	if window == null or game == null or not api.is_in_match() or off.has("main") or off.has("aboard"):
+	if window == null or game == null or not api.is_in_match() or _rests() or off.has("main") or off.has("aboard"):
 		return
 	var by_keys := Input.is_key_pressed(KEY_SHIFT)
 	if _open and not by_keys:
@@ -222,7 +245,7 @@ func _said(message: Dictionary) -> void:
 		return
 	# The battle went on since the player saw the window: a vehicle may be lost or no longer chosen.
 	var game = api.get_game()
-	if game == null or not is_instance_valid(game) or not api.is_in_match():
+	if game == null or not is_instance_valid(game) or not api.is_in_match() or _rests():
 		return
 	var some := chosen(game)
 	var orders = parts.get("orders") if not off.has("orders") else null
@@ -322,6 +345,9 @@ func _tell() -> void:
 
 func _mod_unload() -> void:
 	_close()
+	if door != null:
+		door.close()
+	door = null
 	for part in parts:
 		if parts[part].has_method("let_go"):
 			parts[part].let_go()

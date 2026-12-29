@@ -80,6 +80,7 @@
 	"why.vehicle_gone": "This vehicle is gone.",
 	"why.not_yours": "This vehicle isn't yours to command.",
 	"why.man_gone": "This man is gone.",
+	"why.not_his_turn": "The mission leads him, or another player does.",
 	"why.wounded": "Too badly wounded to get out alone.",
 	"why.prisoner": "A prisoner stays aboard.",
 	"why.not_aboard": "No longer aboard.",

@@ -56,6 +56,7 @@ const SEE_WHO := 3.0 # Seconds after the last of them until we look who else has
 const STRIKES := 2 # So often in a row it has to go wrong before we believe that single orders don't work.
 const COMING := 40.0 # Seconds until a man on his way back in counts as not coming.
 
+var may := func(_unit): return true # Whether another mod has nothing against orders for this vehicle or man (door.gd).
 var _api
 var _parts := {}
 var _off := {} # Order: true if this version of the game lacks something it needs. Looked up when first asked.
@@ -160,6 +161,8 @@ func why_not(v, man) -> String:
 		return "why.not_aboard"
 	if int(man.team) != int(v.team):
 		return "why.prisoner"
+	if not may.call(man):
+		return "why.not_his_turn"
 	if _is_crew(v, man):
 		return "why.crew"
 	if is_leaving(v, man):
@@ -180,6 +183,9 @@ func why_not_all(v) -> String:
 		return "why.update"
 	if int(v.bay.aboard()) <= 0:
 		return "why.nobody"
+	var strangers := _strangers(v)
+	if strangers > 0 and (strangers == _riders(v).size() or exits(v)["how"] != "each"):
+		return "why.not_his_turn"
 	return ""
 
 
@@ -207,7 +213,7 @@ func back_in_who(v) -> Array:
 	if _is_off("back_in") or _wrong_vehicle(v) != "" or not _outside.has(v.get_instance_id()):
 		return men
 	for man in _outside[v.get_instance_id()]:
-		if _wrong_man(man) == "" and not _is_carried(man) \
+		if _wrong_man(man) == "" and may.call(man) and not _is_carried(man) \
 				and man.global_position.distance_to(v.global_position) <= REACH:
 			men.append(man)
 	return men
@@ -284,6 +290,8 @@ func everyone(v) -> String:
 	var why := why_not_all(v)
 	if why != "":
 		return why
+	if _strangers(v) > 0: # The game's own order would take them along.
+		return out(v, _riders(v).filter(func(man): return may.call(man)))
 	var men := _riders(v)
 	_stop_watching(v)
 	if not _command(v).unload_hull(v):
@@ -303,7 +311,7 @@ func stay(v, men: Array) -> String:
 	var waiting := []
 	var done := false
 	for man in men:
-		if _wrong_man(man) != "":
+		if _wrong_man(man) != "" or not may.call(man):
 			continue
 		if is_coming(v, man) and not _is_carried(man):
 			var command = _command(v)
@@ -611,7 +619,7 @@ func _wrong_vehicle(v) -> String:
 	var command = _command(v)
 	if command == null:
 		return "why.vehicle_gone"
-	if command.spectating or int(v.team) != int(command.team) or not command._mine(v):
+	if command.spectating or int(v.team) != int(command.team) or not command._mine(v) or not may.call(v):
 		return "why.not_yours"
 	return ""
 
@@ -661,6 +669,11 @@ func _riders(v) -> Array:
 		if _wrong_man(man) == "" and _is_aboard(v, man) and int(man.team) == int(v.team) and not _is_crew(v, man):
 			men.append(man)
 	return men
+
+
+# Riders whom another mod keeps for itself, such as a mission's own squad in the player's truck.
+func _strangers(v) -> int:
+	return _riders(v).filter(func(man): return not may.call(man)).size()
 
 
 func _brains(men: Array) -> Array:

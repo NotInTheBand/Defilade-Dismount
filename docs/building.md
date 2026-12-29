@@ -7,6 +7,7 @@ For everybody who works on the mod. What players need is in the [README](../READ
 | File in `dismount/` | What it does |
 |---|---|
 | `main.gd` | Connects the parts. Finds the chosen vehicle, asks who is aboard about 5 times a second, hands that to the window, passes on what was pressed. |
+| `door.gd` | Other mods can ask Dismount to rest, or to leave some units alone: [for-mods.md](for-mods.md). |
 | `game/aboard.gd` | `fleet(vehicles, chosen)` lists all that carry people, for swapping and for the list. `read(v)` says who sits where, as plain data. `men(v, ids)` finds the men behind the numbers in it. |
 | `game/plain.gd` | A drawing for a vehicle without a painting, and the seat plan for vehicles of other mods. |
 | `game/orders.gd` | Gives the orders: `out`, `everyone`, `stay`, `back_in`, `land`, `choose`, `look_at`. `exits` says how men get out of a vehicle now, worked out anew each time, and stops offering single exits where they failed twice in a row. Each order returns `""` or the key of a sentence that says why not. |

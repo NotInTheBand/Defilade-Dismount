@@ -44,7 +44,9 @@ What was tried
   you buy in a skirmish carries nobody.
 - A vehicle whose model was swapped for a plain box, there too. No real
   modpack yet.
-- No match with others yet.
+- A match between two copies of the game on one PC, 29 December 2026, with
+  the mod at the joining player only: men got out and back in, and both
+  sides counted the same. No match between two players yet.
 
 
 Good to know

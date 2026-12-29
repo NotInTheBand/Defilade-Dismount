@@ -4,7 +4,7 @@
 
 **See who sits where in your vehicles, and get them out one by one or all at once.** A mod for the Steam game Defilade.
 
-> **In the making.** There is no download yet. On 28 December 2026 it ran in the real game in four solo skirmishes that played by themselves, two with the battle in one program and two with it in two. Men got out one by one and all at once from a Stryker, a Bradley, an M35 truck, a Leopard and a Black Hawk, by twos from the driving ground vehicles, and the crews stayed. A match with others hasn't been tried. The truck got its seats from our test, because a truck you buy in a skirmish carries nobody. This page describes what version 0.1.0 is built to do.
+> **In the making.** There is no download yet. On 28 December 2026 it ran in the real game in four solo skirmishes that played by themselves, two with the battle in one program and two with it in two. Men got out one by one and all at once from a Stryker, a Bradley, an M35 truck, a Leopard and a Black Hawk, by twos from the driving ground vehicles, and the crews stayed. In a match between two copies of the game on one PC (29 December 2026), with the mod at the joining player only, men got out and back in, and both sides counted the same. A match between two players hasn't been tried. The truck got its seats from our test, because a truck you buy in a skirmish carries nobody. This page describes what version 0.1.0 is built to do.
 
 Choose one of your vehicles, and Dismount opens a small window beside the battle: the vehicle drawn with its lid off, every man at a seat with the sign of his job, and a list with everybody's name. Press the arrow beside a man to get him out, pick several and get those out, or let everybody out with one button.
 
@@ -56,7 +56,7 @@ It shows only your own vehicles, never an enemy's or an ally's. It never changes
 
 ## Online
 
-Dismount is made for playing alone, hosting and joining. Only you need it, and it shows you nothing that the game keeps from you. Not tried in a match yet.
+Dismount is made for playing alone, hosting and joining. Only you need it, and it shows you nothing that the game keeps from you. Tried between two copies of the game on one PC, not yet between two players.
 
 ## What it needs
 
